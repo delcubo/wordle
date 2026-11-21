@@ -42,6 +42,13 @@ class StandingsRow:
     # Бонусные слова (api/bonus.py): по ячейке на бонус — {number, opening_day, state, points, guesses};
     # очки сыгранных бонусов уже входят в total_points.
     bonus: list[dict] = field(default_factory=list)
+    # Вылетел (см. TournamentEntry.eliminated): строка стоит на своём месте по очкам, но без номера места
+    # (place == ELIMINATED_PLACE), и места остальных её «перепрыгивают».
+    eliminated: bool = False
+
+
+# Метка места у вылетевшего. Нарочно не дефис: код тай-брейков узнаёт ничьи по «-» в place («2-3»).
+ELIMINATED_PLACE = "—"
 
 
 def build_standings(
@@ -51,6 +58,7 @@ def build_standings(
     total_days: int,
     tie_resolutions: list[list[int]] | None = None,
     bonus_cells: dict[int, list[dict]] | None = None,   # bonus_cells[participant_id] = ячейки бонусов
+    eliminated_ids: set[int] | None = None,             # id вылетевших: без номера места, остальные их «перепрыгивают»
 ) -> list[StandingsRow]:
     """
     Строит итоговую таблицу: сумма очков по всем дням + список по дням (с флагами
@@ -69,7 +77,12 @@ def build_standings(
     пропуски) в точности совпадает с одним из списков; тогда каждый получает своё
     место (2 и 3 вместо "2-3") и флаг tie_resolved. Устаревший список (состав
     группы изменился) просто игнорируется.
+
+    Вылетевшие (eliminated_ids) в расстановке мест не участвуют: места считаются только среди остальных
+    (1, 2, 3 … без дыр), а строка вылетевшего вставляется по его очкам и пропускам — после всех, кто
+    не хуже его, — с place == ELIMINATED_PLACE.
     """
+    out_ids = eliminated_ids or set()
     resolution_by_set = {frozenset(ids): list(ids) for ids in (tie_resolutions or [])}
     totals: dict[int, int] = {}
     skips: dict[int, int] = {}
@@ -90,7 +103,22 @@ def build_standings(
         skips[pid] = skip_count
 
     # сортировка по убыванию очков, при равенстве — по возрастанию числа пропусков
-    ordered = sorted(participants, key=lambda p: (-totals[p["id"]], skips[p["id"]]))
+    def _key(p):
+        return (-totals[p["id"]], skips[p["id"]])
+
+    def _make_row(p, place: str, tie_resolved: bool, eliminated: bool = False) -> StandingsRow:
+        pid = p["id"]
+        daily_list = []
+        for day in range(1, total_days + 1):
+            result = daily_results.get(day, {}).get(pid)
+            daily_list.append(result if result is not None else ParticipantDayResult(pid, p["callsign"], played=False, points=None))
+        return StandingsRow(
+            participant_id=pid, callsign=p["callsign"], total_points=totals[pid], place=place, daily=daily_list,
+            tie_resolved=tie_resolved, bonus=list((bonus_cells or {}).get(pid, [])), eliminated=eliminated,
+        )
+
+    ordered = sorted((p for p in participants if p["id"] not in out_ids), key=_key)
+    out_participants = sorted((p for p in participants if p["id"] in out_ids), key=lambda p: (*_key(p), p["callsign"].lower()))
 
     # вычисление мест с дележом (competition ranking: 1,2,2,4) — делят место
     # только участники с одинаковыми и очками, и числом пропусков
@@ -118,28 +146,13 @@ def build_standings(
             members = [by_id[pid] for pid in resolved_order]
 
         for offset, p in enumerate(members):
-            pid = p["id"]
-            daily_list = []
-            for day in range(1, total_days + 1):
-                result = daily_results.get(day, {}).get(pid)
-                if result is None:
-                    daily_list.append(
-                        ParticipantDayResult(pid, p["callsign"], played=False, points=None)
-                    )
-                else:
-                    daily_list.append(result)
-            rows.append(
-                StandingsRow(
-                    participant_id=pid,
-                    callsign=p["callsign"],
-                    total_points=totals[pid],
-                    place=str(i + 1 + offset) if resolved_order is not None else place_label,
-                    daily=daily_list,
-                    tie_resolved=resolved_order is not None,
-                    bonus=list((bonus_cells or {}).get(pid, [])),
-                )
-            )
+            rows.append(_make_row(p, str(i + 1 + offset) if resolved_order is not None else place_label, resolved_order is not None))
         i = j + 1
+
+    # вылетевшие — на своё место по очкам: перед первым, кто строго хуже (rows идут по неубыванию ключа)
+    for p in out_participants:
+        at = next((n for n, r in enumerate(rows) if _key({"id": r.participant_id}) > _key(p)), len(rows))
+        rows.insert(at, _make_row(p, ELIMINATED_PLACE, False, eliminated=True))
 
     return rows
 

@@ -44,7 +44,12 @@ export function StandingsPanel({ tournament }) {
   const [hoveredBonus, setHoveredBonus] = useState(null); // {participantId, number} | null
   const tie = useTieResolution(tournament.id, () => refresh());
 
-  const placeLabel = (r) => `${r.place}${r.tie_resolved ? "*" : ""}`;
+  // Вылетевший (статус «Вылетел») — без номера места: «--», остальные его перепрыгивают
+  const placeLabel = (r) => (r.eliminated ? "--" : `${r.place}${r.tie_resolved ? "*" : ""}`);
+  // Зачёркивание обычным текстом (буфер обмена не передаёт форматирование): к каждому символу добавляется
+  // комбинирующая черта U+0336 — Telegram и другие мессенджеры показывают такой текст зачёркнутым.
+  const strikeText = (s) => Array.from(s).map((ch) => `${ch}̶`).join("");
+  const callsignText = (r) => (r.eliminated ? strikeText(r.callsign) : r.callsign);
   // Пояснение под таблицей в копии и картинке, если есть места, определённые
   // тай-брейком (со звёздочкой)
   const TIE_FOOTNOTE = "* - по результатам тай-брейка";
@@ -55,7 +60,7 @@ export function StandingsPanel({ tournament }) {
     // "·", а не "N. " — иначе Telegram распознаёт "1. " как начало
     // нумерованного списка и при вставке склеивает все строки в один пункт
     // (см. пункт бэклога)
-    const lines = standings.rows.map((r) => `${placeLabel(r)} · ${r.callsign} — ${r.total_points}`);
+    const lines = standings.rows.map((r) => `${placeLabel(r)} · ${callsignText(r)} — ${r.total_points}`);
     const text = `${tags}\n\n${lines.join("\n")}${hasTieResolved() ? `\n\n${TIE_FOOTNOTE}` : ""}`;
     return text;
   }
@@ -141,12 +146,17 @@ export function StandingsPanel({ tournament }) {
         ctx.fillStyle = "#fafafa";
         ctx.fillRect(padding, rowY, tableWidth, rowHeight);
       }
-      ctx.fillStyle = "#1a1a1b";
+      ctx.fillStyle = r.eliminated ? "#8a8a8c" : "#1a1a1b";   // вылетевший — серым и с чертой по позывному
       ctx.font = font;
       ctx.textAlign = "center";
       ctx.fillText(placeLabel(r), colX.place + placeCol / 2, rowY + rowHeight / 2);
       ctx.textAlign = "left";
       ctx.fillText(r.callsign, colX.callsign + 6, rowY + rowHeight / 2);
+      if (r.eliminated) {
+        const w = ctx.measureText(r.callsign).width;
+        ctx.fillRect(colX.callsign + 6, rowY + rowHeight / 2, w, 1.2);
+      }
+      ctx.fillStyle = "#1a1a1b";
       ctx.textAlign = "center";
       ctx.font = "bold " + font;
       ctx.fillText(String(r.total_points), colX.total + totalCol / 2, rowY + rowHeight / 2);
@@ -298,8 +308,13 @@ export function StandingsPanel({ tournament }) {
         <tbody>
           {standings.rows.map((r) => (
             <tr key={r.participant_id} style={{ borderTop: "1px solid #2a2a2c" }}>
-              <td style={tdStyle}>{placeLabel(r)}</td>
-              <td style={tdStyle}>{r.callsign}</td>
+              <td style={{ ...tdStyle, ...(r.eliminated ? { opacity: 0.55 } : {}) }}>{placeLabel(r)}</td>
+              <td
+                style={{ ...tdStyle, ...(r.eliminated ? { textDecoration: "line-through", opacity: 0.55 } : {}) }}
+                title={r.eliminated ? "Вылетел: без места в таблице" : undefined}
+              >
+                {r.callsign}
+              </td>
               <td style={{ ...tdStyle, fontWeight: 700 }}>{r.total_points}</td>
               {r.daily.map((d, i) => {
                 const day = i + 1;

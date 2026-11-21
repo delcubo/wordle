@@ -178,6 +178,7 @@ class EntryOut(BaseModel):
     callsign: str
     joined_on_day: int
     active: bool = True
+    eliminated: bool = False  # статус «Вылетел» (Стандартный режим, у отключённого игрока) — см. TournamentEntry.eliminated
     hidden_from_standings: bool = False
     team_id: int | None = None  # команда участника (марафон с командным зачётом)
     # Заполняется для бессрочного, standard и knockout режимов (см. пункт бэклога) — сыграл
@@ -205,6 +206,10 @@ class EntryEditRequest(BaseModel):
 
 class EntryActiveRequest(BaseModel):
     active: bool
+
+
+class EntryEliminatedRequest(BaseModel):
+    eliminated: bool
 
 
 class EntryHiddenRequest(BaseModel):
@@ -432,6 +437,7 @@ class StandingsRowOut(BaseModel):
     callsign: str
     total_points: int  # включая очки сыгранных бонусных слов
     place: str
+    eliminated: bool = False  # «Вылетел»: без номера места (place — «—»), позывной зачёркивается
     tie_resolved: bool = False  # место определено тай-брейком (показывается со звёздочкой)
     daily: list[DailyCell]
     bonus: list[BonusCellOut] = []

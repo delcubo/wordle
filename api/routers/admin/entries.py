@@ -15,6 +15,7 @@ from api.schemas import (
     EntryActiveRequest,
     EntryCreateRequest,
     EntryEditRequest,
+    EntryEliminatedRequest,
     EntryHiddenRequest,
     EntryOut,
 )
@@ -77,7 +78,7 @@ async def get_entries(tournament_id: int, session: AsyncSession = Depends(get_se
     return [
         EntryOut(
             id=e.id, user_id=e.user_id, callsign=e.callsign, joined_on_day=e.joined_on_day,
-            active=e.active, hidden_from_standings=e.hidden_from_standings,
+            active=e.active, eliminated=e.eliminated, hidden_from_standings=e.hidden_from_standings,
             played_today=e.id in attempts_by_entry,
             played_today_attempts=(attempts_by_entry.get(e.id) or {}).get("attempts_used"),
             played_today_started_at=_iso_utc((attempts_by_entry.get(e.id) or {}).get("started_at")),
@@ -155,6 +156,24 @@ async def set_entry_active(
     if entry is None:
         raise HTTPException(status_code=404, detail="Участие не найдено")
     return entry
+
+@router.patch("/entries/{entry_id}/eliminated", response_model=EntryOut)
+async def set_entry_eliminated(
+    entry_id: int, payload: EntryEliminatedRequest, session: AsyncSession = Depends(get_session), _: None = Depends(require_admin)
+):
+    """Статус «Вылетел» для отключённого игрока Стандартного режима: в таблице он остаётся на месте по
+    очкам, но без номера места (места остальных его перепрыгивают), позывной зачёркнут в копии и картинке.
+    Снять можно в любой момент; при подключении игрока обратно статус снимается сам (crud.set_entry_active)."""
+    entry = await session.get(TournamentEntry, entry_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Участие не найдено")
+    if payload.eliminated:
+        tournament = await crud.get_tournament(session, entry.tournament_id)
+        if tournament is None or tournament.type != TournamentType.standard:
+            raise HTTPException(status_code=400, detail="Статус «Вылетел» есть только в Стандартном режиме")
+        if entry.active:
+            raise HTTPException(status_code=400, detail="Сначала отключите игрока от розыгрыша")
+    return await crud.set_entry_eliminated(session, entry_id, payload.eliminated)
 
 @router.post("/entries/{entry_id}/reset-today")
 async def reset_entry_today(entry_id: int, session: AsyncSession = Depends(get_session), _: None = Depends(require_admin)):

@@ -4,7 +4,7 @@
 """
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.models import Tournament, Attempt
+from api.models import Tournament, TournamentType, Attempt
 from api import crud, bonus
 from api.scoring import build_standings, ParticipantDayResult, StandingsRow
 from api.tournament_time import today, day_number_for_date
@@ -97,4 +97,9 @@ async def compute_standings(
                 c if c["opening_day"] <= last_day else {**c, "state": "future", "points": None, "guesses": []}
                 for c in cells
             ]
-    return build_standings(entry_dicts, daily_results, last_day, tie_resolutions=resolutions, bonus_cells=bonus_cells)
+    # «Вылетел» — только Стандартный режим (у чемпионата места питают сетку плей-офф)
+    eliminated_ids = {e.id for e in entries if e.eliminated and not e.active} if tournament.type == TournamentType.standard else set()
+    return build_standings(
+        entry_dicts, daily_results, last_day, tie_resolutions=resolutions, bonus_cells=bonus_cells,
+        eliminated_ids=eliminated_ids,
+    )

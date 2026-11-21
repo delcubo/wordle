@@ -233,6 +233,22 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
     refresh();
   }
 
+  // «Вылетел» — только Стандартный режим и только у отключённого игрока: в таблице он остаётся на месте по
+  // очкам, но без номера места, позывной зачёркнут. Снимается кнопкой «Вернуть в таблицу» либо самим подключением.
+  const canEliminate = (e) => tournament.type === "standard" && !e.active;
+  async function toggleEliminated(entry) {
+    setError("");
+    try {
+      await api(`/api/admin/entries/${entry.id}/eliminated`, {
+        method: "PATCH",
+        body: JSON.stringify({ eliminated: !entry.eliminated }),
+      });
+      refresh();
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
   async function toggleHidden(entry) {
     await api(`/api/admin/entries/${entry.id}/hidden`, {
       method: "PATCH",
@@ -388,6 +404,11 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
             <button onClick={() => runAction(toggleActive)} style={{ ...ghostButtonStyle, textAlign: "left", fontSize: 12 }}>
               {e.active ? "Отключить" : "Подключить"}
             </button>
+            {canEliminate(e) && (
+              <button onClick={() => runAction(toggleEliminated)} style={{ ...ghostButtonStyle, textAlign: "left", fontSize: 12 }}>
+                {e.eliminated ? "Вернуть в таблицу" : "Вылетел"}
+              </button>
+            )}
             {tournament.type !== "knockout" && tournament.type !== "tiebreak" && (
               <button onClick={() => runAction(toggleHidden)} style={{ ...ghostButtonStyle, textAlign: "left", fontSize: 12 }}>
                 {e.hidden_from_standings ? "В таблице" : "Не в таблице"}
@@ -422,6 +443,11 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
             )
           ) : (
             <span style={{ opacity: 0.7 }}>Отключен</span>
+          )}
+          {e.eliminated && (
+            <span title="В таблице без номера места, позывной зачёркнут" style={{ marginLeft: 6, fontSize: 11, color: "#e5484d", border: "1px solid #e5484d", borderRadius: 4, padding: "1px 5px" }}>
+              вылетел
+            </span>
           )}
           {tournament.type !== "knockout" && tournament.type !== "tiebreak" && e.hidden_from_standings && (
             <span style={{ marginLeft: 6, fontSize: 11, opacity: 0.6, border: "1px solid #3a3a3c", borderRadius: 4, padding: "1px 5px" }}>
@@ -620,6 +646,11 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
                       ) : (
                         "Отключен"
                       )}
+                      {e.eliminated && (
+                        <span title="В таблице без номера места, позывной зачёркнут" style={{ marginLeft: 6, fontSize: 11, color: "#e5484d", border: "1px solid #e5484d", borderRadius: 4, padding: "1px 5px" }}>
+                          вылетел
+                        </span>
+                      )}
                       {tournament.type !== "knockout" && tournament.type !== "tiebreak" && e.hidden_from_standings && (
                         <span style={{ marginLeft: 6, fontSize: 11, opacity: 0.6, border: "1px solid #3a3a3c", borderRadius: 4, padding: "1px 5px" }}>
                           не в таблице
@@ -634,6 +665,15 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
                         <button onClick={() => toggleActive(e)} style={{ ...ghostButtonStyle, fontSize: 12 }}>
                           {e.active ? "Отключить" : "Подключить"}
                         </button>
+                        {canEliminate(e) && (
+                          <button
+                            onClick={() => toggleEliminated(e)}
+                            title={e.eliminated ? "Снять статус: игрок снова получит место в таблице" : "В таблице: без номера места, позывной зачёркнут"}
+                            style={{ ...ghostButtonStyle, fontSize: 12 }}
+                          >
+                            {e.eliminated ? "Вернуть в таблицу" : "Вылетел"}
+                          </button>
+                        )}
                         {tournament.type !== "knockout" && tournament.type !== "tiebreak" && (
                           <button onClick={() => toggleHidden(e)} style={{ ...ghostButtonStyle, fontSize: 12 }}>
                             {e.hidden_from_standings ? "В таблице" : "Не в таблице"}

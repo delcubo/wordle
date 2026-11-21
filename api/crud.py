@@ -346,6 +346,19 @@ async def set_entry_active(session: AsyncSession, entry_id: int, active: bool) -
     if entry is None:
         return None
     entry.active = active
+    if active:
+        entry.eliminated = False  # вернулся в розыгрыш — статус «Вылетел» снимается, игрок снова на своём месте
+    session.add(entry)
+    await session.commit()
+    await session.refresh(entry)
+    return entry
+
+
+async def set_entry_eliminated(session: AsyncSession, entry_id: int, eliminated: bool) -> TournamentEntry | None:
+    entry = await session.get(TournamentEntry, entry_id)
+    if entry is None:
+        return None
+    entry.eliminated = eliminated
     session.add(entry)
     await session.commit()
     await session.refresh(entry)

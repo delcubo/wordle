@@ -81,6 +81,7 @@ async def get_standings(
                 callsign=r.callsign,
                 total_points=r.total_points,
                 place=r.place,
+                eliminated=r.eliminated,
                 tie_resolved=r.tie_resolved,
                 daily=[
                     DailyCell(
