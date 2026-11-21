@@ -12,7 +12,7 @@ from datetime import timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api import crud, marathon
+from api import bonus, crud, marathon
 from api.modes import has as mode_has
 from api.models import Tournament, TournamentStatus, TournamentType
 from api.tournament_time import today, day_number_for_date, effective_status
@@ -99,10 +99,55 @@ async def build_day(session: AsyncSession, tournament: Tournament, day: int) -> 
     results.sort(key=lambda r: (not r["done"], r["rank"], r["at"] or "~", r["callsign"].lower()))
     done = sum(1 for r in results if r["done"])
     return {
-        "day": day, "calendar_date": word.calendar_date.isoformat() if word else None,
+        "day": day, "bonus": None, "past": past, "calendar_date": word.calendar_date.isoformat() if word else None,
         "word": word.word if word else None,
         "players_total": len(roster), "done": done, "in_progress": len(results) - done, "not_played": max(skipped, 0),
-        "results": results, "summary": summary,
+        "not_eligible": 0, "results": results, "summary": summary,
+    }
+
+
+def _opened_bonuses(tournament: Tournament, current_day: int) -> list[dict]:
+    """Бонусные слова, которые уже открывались (день открытия наступил) — их можно смотреть в карточке."""
+    if not bonus.supports_bonus(tournament):
+        return []
+    return [
+        {"number": n, "opening_day": bonus.opening_day(tournament, n)}
+        for n in range(1, bonus.bonus_slots(tournament) + 1)
+        if bonus.opening_day(tournament, n) <= current_day
+    ]
+
+
+async def build_bonus(session: AsyncSession, tournament: Tournament, number: int) -> dict:
+    """Результаты игроков по бонусному слову number — в том же виде, что build_day. Бонус играют только
+    те, у кого в блоке нет пропусков, поэтому «не играли» считаются среди имеющих на него право, а
+    потерявших право (пропуск в блоке) отдельно — not_eligible. ValueError — бонус недоступен для просмотра."""
+    if not bonus.supports_bonus(tournament) or bonus.bonus_slots(tournament) == 0:
+        raise ValueError("В этом розыгрыше нет бонусных слов")
+    if number < 1 or number > bonus.bonus_slots(tournament):
+        raise ValueError("Бонусного слова с таким номером нет")
+    opening = bonus.opening_day(tournament, number)
+    current = day_number_for_date(tournament.start_date, today())
+    if opening > current:
+        raise ValueError("Это бонусное слово ещё не открывалось")
+    word = await bonus.get_bonus_word(session, tournament.id, number)
+    past = opening < current or (tournament.duration_days is not None and current > tournament.duration_days)
+    entries = await crud.list_entries(session, tournament.id)
+    results = await _word_results(session, entries, word, past=past) if word is not None else []
+    played = {r["callsign"] for r in results}
+    states = await bonus.compute_states(session, tournament, entries)
+    base = [e for e in entries if e.active or e.callsign in played]
+    eligible = [e for e in base if e.callsign in played or states[e.id][number - 1]["state"] != "lost"]
+    skipped = len(eligible) - len(results)
+    summary = _attempts_summary(results, past=past)
+    if skipped > 0:
+        summary["buckets"].append({"label": "не играли" if past else "ещё не играли", "count": skipped, "tone": "skip"})
+    results.sort(key=lambda r: (not r["done"], r["rank"], r["at"] or "~", r["callsign"].lower()))
+    done = sum(1 for r in results if r["done"])
+    return {
+        "day": opening, "bonus": number, "past": past, "calendar_date": word.calendar_date.isoformat() if word else None,
+        "word": word.word if word else None,
+        "players_total": len(eligible), "done": done, "in_progress": len(results) - done, "not_played": max(skipped, 0),
+        "not_eligible": len(base) - len(eligible), "results": results, "summary": summary,
     }
 
 
@@ -242,6 +287,7 @@ async def build_today(session: AsyncSession) -> list[dict]:
         results: list[dict] = []
         summary = None
         day = None  # номер сегодняшнего дня у режимов с общим словом дня
+        bonuses: list[dict] = []  # уже открывавшиеся бонусные слова
         label, playing = "", len(entries)
         if status == TournamentStatus.draft:
             label = f"старт {t.start_date.strftime('%d.%m')}"
@@ -263,6 +309,8 @@ async def build_today(session: AsyncSession) -> list[dict]:
         else:
             results, label, day = await _daily_results(session, t, entries)
             summary = _attempts_summary(results)
+            if day is not None:
+                bonuses = _opened_bonuses(t, day)
 
         done = sum(1 for r in results if r["done"])
         results.sort(key=lambda r: (not r["done"], r.get("rank", 0), r["at"] or "~", r["callsign"].lower()))
@@ -273,7 +321,7 @@ async def build_today(session: AsyncSession) -> list[dict]:
             attention.append("нет подключённых игроков")
         cards.append({
             "id": t.id, "title": t.title, "type": t.type.value, "status": status.value, "paused": bool(t.paused),
-            "label": label, "day": day, "players_total": playing, "done": done, "in_progress": len(results) - done,
+            "label": label, "day": day, "bonuses": bonuses, "players_total": playing, "done": done, "in_progress": len(results) - done,
             "results": results, "summary": summary, "next_word": await _upcoming_word(session, t), "attention": attention,
         })
     return cards

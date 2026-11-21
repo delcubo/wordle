@@ -1,6 +1,6 @@
 """Админка: розыгрыши: создание, настройки, план слов, реестр режимов, «Сегодня» (часть api/routers/admin, см. __init__.py)."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import bonus, bracket_game, crud, marathon, word_plan as wp
@@ -18,7 +18,7 @@ from api.schemas import (
     TournamentSettingsUpdateRequest,
     WordPlanRequest,
 )
-from api.today_view import build_day, build_today
+from api.today_view import build_bonus, build_day, build_today
 from api.tournament_time import day_number_for_date, today
 
 router = APIRouter()
@@ -166,13 +166,19 @@ async def get_today(session: AsyncSession = Depends(get_session), _: None = Depe
 
 @router.get("/tournaments/{tournament_id}/day-results")
 async def get_day_results(
-    tournament_id: int, day: int, session: AsyncSession = Depends(get_session), _: None = Depends(require_admin)
+    tournament_id: int, day: int | None = None, bonus_number: int | None = Query(None, alias="bonus"),
+    session: AsyncSession = Depends(get_session), _: None = Depends(require_admin),
 ):
-    """Результаты игроков за один день (как в карточке «Сегодня», только за выбранный прошедший день)."""
+    """Результаты игроков за один день или по одному бонусному слову (как в карточке «Сегодня», только
+    за выбранный день / бонус): ?day=N либо ?bonus=K."""
+    if (day is None) == (bonus_number is None):
+        raise HTTPException(status_code=400, detail="Укажите либо day, либо bonus")
     tournament = await crud.get_tournament(session, tournament_id)
     if tournament is None:
         raise HTTPException(status_code=404, detail="Розыгрыш не найден")
     try:
+        if bonus_number is not None:
+            return await build_bonus(session, tournament, bonus_number)
         return await build_day(session, tournament, day)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

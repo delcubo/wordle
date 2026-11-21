@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { api, useModes, useIsMobile, panelStyle, ghostButtonStyle } from "./adminShared.jsx";
 import WordActions from "./WordActions.jsx";
 import AttemptCheckDialog from "./AttemptCheck.jsx";
@@ -173,17 +173,32 @@ function ResultsDialog({ title, results, onClose, isMobile }) {
 
 const shortDate = (iso) => iso.split("-").reverse().slice(0, 2).join(".");
 
-// Выбор дня в карточке: сегодня или любой прошедший (результаты за прошедший день грузятся отдельно).
-function DayPicker({ today, value, onChange, isMobile }) {
+// Что показываем в карточке: null — сегодня, «d5» — день 5, «b2» — бонусное слово 2.
+const viewQuery = (view) => (view[0] === "b" ? `bonus=${view.slice(1)}` : `day=${view.slice(1)}`);
+
+// Выбор дня или бонусного слова в карточке: сегодня или любой прошедший (результаты грузятся отдельно).
+// Бонус k играют в день его открытия после слова дня — поэтому в списке он стоит над этим днём.
+function DayPicker({ today, bonuses, value, onChange, isMobile }) {
+  const bonusAt = {};
+  bonuses.forEach((b) => { (bonusAt[b.opening_day] ||= []).push(b.number); });
+  const bonusOptions = (d) => (bonusAt[d] || []).slice().reverse().map((n) => (
+    <option key={`b${n}`} value={`b${n}`}>Бонус {n} (день {d})</option>
+  ));
   const days = Array.from({ length: today - 1 }, (_, i) => today - 1 - i);
   return (
     <select
-      value={value ?? "today"} onChange={(e) => onChange(e.target.value === "today" ? null : Number(e.target.value))}
-      title="Результаты за другой день"
+      value={value ?? "today"} onChange={(e) => onChange(e.target.value === "today" ? null : e.target.value)}
+      title="Результаты за другой день или по бонусному слову"
       style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid #3a3a3c", background: "#1a1a1c", color: "inherit", fontSize: 12, ...touch(isMobile) }}
     >
       <option value="today">Сегодня (день {today})</option>
-      {days.map((d) => <option key={d} value={d}>День {d}</option>)}
+      {bonusOptions(today)}
+      {days.map((d) => (
+        <Fragment key={d}>
+          {bonusOptions(d)}
+          <option value={`d${d}`}>День {d}</option>
+        </Fragment>
+      ))}
     </select>
   );
 }
@@ -191,22 +206,25 @@ function DayPicker({ today, value, onChange, isMobile }) {
 function Card({ card: todayCard, onOpen, onWordChange, isMobile }) {
   const { label } = useModes();
   const [showDialog, setShowDialog] = useState(false);
-  const [pastDay, setPastDay] = useState(null);   // null — показываем сегодняшнюю карточку
-  const [past, setPast] = useState(null);         // результаты за pastDay
+  const [view, setView] = useState(null);         // null — сегодняшняя карточка; «d5» — день 5; «b2» — бонус 2
+  const [past, setPast] = useState(null);         // результаты за выбранный день / бонус
   const [pastError, setPastError] = useState("");
+  const bonuses = todayCard.bonuses || [];
 
   useEffect(() => {
-    if (pastDay === null) { setPast(null); setPastError(""); return; }
+    if (view === null) { setPast(null); setPastError(""); return; }
     let cancelled = false;
     setPastError("");
-    api(`/api/admin/tournaments/${todayCard.id}/day-results?day=${pastDay}`)
+    api(`/api/admin/tournaments/${todayCard.id}/day-results?${viewQuery(view)}`)
       .then((d) => { if (!cancelled) setPast(d); })
       .catch((e) => { if (!cancelled) { setPast(null); setPastError(e.message); } });
     return () => { cancelled = true; };
-  }, [pastDay, todayCard.id]);
+  }, [view, todayCard.id]);
 
-  const viewingPast = pastDay !== null && past !== null && past.day === pastDay;
+  const viewingPast = view !== null && past !== null
+    && (view[0] === "b" ? past.bonus === Number(view.slice(1)) : past.bonus == null && past.day === Number(view.slice(1)));
   const card = viewingPast ? { ...todayCard, ...past } : todayCard;
+  const isPast = viewingPast && card.past;   // у сегодняшнего бонуса «не доиграл» ещё рано
   const chips = card.results.slice(0, RESULTS_SHOWN);
   const started = card.status !== "draft";
   const needsConfirm = todayCard.next_word && todayCard.next_word.status !== "confirmed";
@@ -228,16 +246,17 @@ function Card({ card: todayCard, onOpen, onWordChange, isMobile }) {
         </div>
       )}
 
-      {started && todayCard.day > 1 && (
+      {started && (todayCard.day > 1 || bonuses.length > 0) && (
         <div style={{ marginTop: 10 }}>
-          <DayPicker today={todayCard.day} value={pastDay} onChange={setPastDay} isMobile={isMobile} />
+          <DayPicker today={todayCard.day} bonuses={bonuses} value={view} onChange={setView} isMobile={isMobile} />
           {viewingPast && (
             <span style={{ fontSize: 12, opacity: 0.8, marginLeft: 8, overflowWrap: "anywhere" }}>
+              {card.bonus ? `бонус ${card.bonus} · ` : ""}
               {card.calendar_date && shortDate(card.calendar_date)}
               {card.word && <> · слово <b style={{ textTransform: "uppercase", letterSpacing: 1 }}>{card.word}</b></>}
             </span>
           )}
-          {pastDay !== null && !viewingPast && !pastError && <span style={{ fontSize: 12, opacity: 0.6, marginLeft: 8 }}>Загрузка…</span>}
+          {view !== null && !viewingPast && !pastError && <span style={{ fontSize: 12, opacity: 0.6, marginLeft: 8 }}>Загрузка…</span>}
           {pastError && <span style={{ fontSize: 12, color: "#e5484d", marginLeft: 8 }}>{pastError}</span>}
         </div>
       )}
@@ -246,8 +265,11 @@ function Card({ card: todayCard, onOpen, onWordChange, isMobile }) {
         <div style={{ marginTop: 10 }}>
           <div style={{ fontSize: 13, marginBottom: 4 }}>
             Закончили <b>{card.done}</b>{card.players_total ? ` из ${card.players_total}` : ""}
-            {card.in_progress > 0 && <span style={{ opacity: 0.7 }}> · {viewingPast ? "не доиграли" : "играют"} {card.in_progress}</span>}
-            {viewingPast && card.not_played > 0 && <span style={{ opacity: 0.7 }}> · не играли {card.not_played}</span>}
+            {card.in_progress > 0 && <span style={{ opacity: 0.7 }}> · {isPast ? "не доиграли" : "играют"} {card.in_progress}</span>}
+            {viewingPast && card.not_played > 0 && <span style={{ opacity: 0.7 }}> · {isPast ? "не играли" : "ещё не играли"} {card.not_played}</span>}
+            {viewingPast && card.not_eligible > 0 && (
+              <span style={{ opacity: 0.7 }} title="Пропустили день в блоке бонуса — права на него нет"> · без права на бонус {card.not_eligible}</span>
+            )}
           </div>
           <ProgressBar done={card.done} inProgress={card.in_progress} total={card.players_total} />
           {card.summary ? (
@@ -271,7 +293,7 @@ function Card({ card: todayCard, onOpen, onWordChange, isMobile }) {
 
       {showDialog && (
         <ResultsDialog
-          title={viewingPast ? `${card.title} · день ${card.day}` : card.title}
+          title={viewingPast ? `${card.title} · ${card.bonus ? `бонус ${card.bonus}` : `день ${card.day}`}` : card.title}
           results={card.results} onClose={() => setShowDialog(false)} isMobile={isMobile}
         />
       )}
