@@ -377,7 +377,7 @@ export default function PlayerGame() {
       }
     } else {
       const gamesNote = data.is_sudden_death
-        ? " (доп. игра после ничьей — решает она одна)"
+        ? " (доп. игра после ничьей)"
         : (data.games_required || 1) > 1
           ? ` · игра ${data.game_number} из ${data.games_required}${data.game_number > 1 ? `, сумма попыток: ${data.my_total_attempts}` : ""}`
           : "";
@@ -557,9 +557,7 @@ export default function PlayerGame() {
               attemptsUsed: data.attempts_used,
               solved: data.solved,
               grid: roundGrid,
-              message: (fresh.games_required || 1) > 1
-                ? "Ничья! Итог обязательных игр равный — одна дополнительная игра решит исход пары."
-                : "Ничья! У соперника такой же результат — начинается дополнительный раунд (sudden death).",
+              message: "Ничья! Будет дополнительная игра",
               reportText: data.report_text,
             });
             applyBracketStatus(fresh, { announceTie: true });
