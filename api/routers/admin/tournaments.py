@@ -52,6 +52,11 @@ async def create_tournament(
             raise HTTPException(status_code=400, detail="Бонусные слова есть только у Стандартного режима и Чемпионата")
         if not payload.bonus_every_days or not (1 <= payload.bonus_every_days <= (payload.duration_days or 0)):
             raise HTTPException(status_code=400, detail="N (бонус за каждые N дней) — от 1 до длительности розыгрыша")
+        if payload.bonus_lengths is not None:
+            if any(n not in SUPPORTED_LENGTHS for n in payload.bonus_lengths):
+                raise HTTPException(status_code=400, detail="Длина бонусных слов должна быть 5, 6 или 7 букв")
+            if len(payload.bonus_lengths) > payload.duration_days // payload.bonus_every_days:
+                raise HTTPException(status_code=400, detail="Длин бонусных слов указано больше, чем самих бонусов")
 
     if mode_has(t_type, "words_count"):
         if payload.words_count is None or not (marathon.MIN_WORDS <= payload.words_count <= marathon.MAX_WORDS):
@@ -101,7 +106,7 @@ async def create_tournament(
     if t_type == TournamentType.marathon and not tournament.individual_words:
         await marathon.ensure_words(session, tournament)  # общие слова видны админу сразу
     if tournament.bonus_enabled:
-        await _sync_bonus_words(session, tournament)
+        await _sync_bonus_words(session, tournament, payload.bonus_lengths)
     return _tournament_out(tournament)
 
 @router.put("/tournaments/{tournament_id}/word-plan", response_model=TournamentOut)
@@ -143,10 +148,11 @@ async def put_word_plan(
     await session.refresh(tournament)
     return _tournament_out(tournament)
 
-async def _sync_bonus_words(session: AsyncSession, tournament: Tournament) -> None:
-    """Создать/убрать бонусные слова по настройкам розыгрыша; ошибки словаря и «уже начато» — как 400."""
+async def _sync_bonus_words(session: AsyncSession, tournament: Tournament, lengths: list[int] | None = None) -> None:
+    """Создать/убрать бонусные слова по настройкам розыгрыша (lengths — длины новых слов по номерам бонусов);
+    ошибки словаря и «уже начато» — как 400."""
     try:
-        await bonus.sync_words(session, tournament)
+        await bonus.sync_words(session, tournament, lengths)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except RuntimeError:

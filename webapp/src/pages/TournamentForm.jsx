@@ -109,7 +109,7 @@ export function defaultValues() {
   return {
     title: "", start_date: "", hashtag: "", note: "", word_length: 5, words_count: 5, individual_words: false,
     duration_days: 20, bracket_size: 16, end_date: "", first_place: 1, third_place_match: false, teams_enabled: false,
-    bonus_enabled: false, bonus_every_days: 5, bonus_default_length: 6, notify_admin: false,
+    bonus_enabled: false, bonus_every_days: 5, bonus_default_length: 6, bonus_lengths: [], notify_admin: false,
   };
 }
 
@@ -119,11 +119,16 @@ export function valuesFromTournament(t) {
     words_count: t.words_count ?? "", individual_words: !!t.individual_words, duration_days: t.duration_days ?? "",
     bracket_size: t.bracket_size ?? "", end_date: t.end_date || "", first_place: t.first_place ?? 1,
     third_place_match: !!t.third_place_match, teams_enabled: !!t.teams_enabled, bonus_enabled: !!t.bonus_enabled,
-    bonus_every_days: t.bonus_every_days ?? "", bonus_default_length: t.bonus_default_length || 6, notify_admin: !!t.notify_admin,
+    bonus_every_days: t.bonus_every_days ?? "", bonus_default_length: t.bonus_default_length || 6, bonus_lengths: [],
+    notify_admin: !!t.notify_admin,
   };
 }
 
+// Длины бонусных слов по номерам при создании: у каждого бонуса своя, не выбранная — как «по умолчанию»
+const bonusLengthsOf = (v) => bonusDays(v.duration_days, v.bonus_every_days).map((_, i) => v.bonus_lengths?.[i] ?? Number(v.bonus_default_length));
+
 function createPayload(type, v, has) {
+  const bonusLengths = has("bonus") && v.bonus_enabled ? bonusLengthsOf(v) : null;
   return {
     title: v.title,
     type,
@@ -137,7 +142,8 @@ function createPayload(type, v, has) {
     word_length: v.word_length,
     bonus_enabled: has("bonus") && v.bonus_enabled,
     bonus_every_days: has("bonus") && v.bonus_enabled ? Number(v.bonus_every_days) : null,
-    bonus_default_length: Number(v.bonus_default_length),
+    bonus_default_length: bonusLengths?.[0] ?? Number(v.bonus_default_length),
+    bonus_lengths: bonusLengths,
     end_date: has("end_date") && v.end_date ? v.end_date : null,
     rounds_per_match: 1,
     hashtag: v.hashtag.trim() || null,
@@ -242,6 +248,9 @@ function FieldInput({ field, ctx, value, set }) {
 
   if (field.kind === "bonus") {
     const days = bonusDays(v.duration_days, v.bonus_every_days);
+    // при создании с несколькими бонусами у каждого своя длина слова; при правке — одна «для новых слов»
+    // (у уже созданных длину меняют на вкладке «Слова»)
+    const perBonus = ctx.mode === "create" && days.length > 1;
     return (
       <div>
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, cursor: "pointer" }}>
@@ -258,22 +267,43 @@ function FieldInput({ field, ctx, value, set }) {
               />{" "}
               дн. без пропуска
             </label>
-            <label>
-              длина новых слов{" "}
-              <select
-                value={v.bonus_default_length} onChange={(e) => set("bonus_default_length", Number(e.target.value))}
-                style={{ ...inputStyle, width: "auto", display: "inline-block" }}
-              >
-                {LENGTHS.map((n) => <option key={n} value={n}>{n} букв</option>)}
-              </select>
-            </label>
+            {!perBonus && (
+              <label>
+                длина {ctx.mode === "create" ? "слов" : "новых слов"}{" "}
+                <select
+                  value={v.bonus_default_length} onChange={(e) => set("bonus_default_length", Number(e.target.value))}
+                  style={{ ...inputStyle, width: "auto", display: "inline-block" }}
+                >
+                  {LENGTHS.map((n) => <option key={n} value={n}>{n} букв</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        {v.bonus_enabled && perBonus && (
+          <div style={{ marginTop: 8, fontSize: 13 }}>
+            <div style={{ opacity: 0.85, marginBottom: 4 }}>Длина бонусных слов:</div>
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+              {days.map((d, i) => (
+                <label key={d}>
+                  день {d}{" "}
+                  <select
+                    value={v.bonus_lengths?.[i] ?? v.bonus_default_length}
+                    onChange={(e) => set("bonus_lengths", days.map((_, j) => (j === i ? Number(e.target.value) : v.bonus_lengths?.[j] ?? v.bonus_default_length)))}
+                    style={{ ...inputStyle, width: "auto", display: "inline-block" }}
+                  >
+                    {LENGTHS.map((n) => <option key={n} value={n}>{n} букв</option>)}
+                  </select>
+                </label>
+              ))}
+            </div>
           </div>
         )}
         <div style={hintStyle}>
           Игрок, не пропустивший ни одного дня блока из N дней, получает право в последний день блока (после слова дня)
           отгадать бонусное слово за очки по шкале розыгрыша — только в этот день.
           {v.bonus_enabled && (days.length > 0
-            ? ` Бонусы откроются в дни: ${days.join(", ")}.${ctx.mode === "create" ? " Длину каждого слова можно будет изменить отдельно." : ""}`
+            ? ` Бонусы откроются в дни: ${days.join(", ")}.${ctx.mode === "create" ? " Длину слова можно будет изменить и позже — на вкладке «Слова», пока бонус никто не начал." : ""}`
             : " При такой длительности бонусных слов не будет — уменьшите N.")}
           {ctx.mode === "edit" && ctx.tournament.bonus_enabled && " Менять N и выключать бонусы можно, пока их никто не сыграл."}
         </div>

@@ -89,9 +89,9 @@ def _calendar_date(tournament: Tournament, number: int):
     return tournament.start_date + timedelta(days=opening_day(tournament, number) - 1)
 
 
-async def sync_words(session: AsyncSession, tournament: Tournament) -> None:
-    """Приводит бонусные слова в соответствие с настройками: недостающие создаются (по длине
-    по умолчанию, слово подбирается по сиду и не повторяет ничего в розыгрыше), лишние (после
+async def sync_words(session: AsyncSession, tournament: Tournament, lengths: list[int] | None = None) -> None:
+    """Приводит бонусные слова в соответствие с настройками: недостающие создаются (длина — из lengths по
+    номеру бонуса, а если её там нет — по умолчанию; слово подбирается по сиду и не повторяет ничего в розыгрыше), лишние (после
     уменьшения числа блоков или выключения опции) удаляются, если их ещё никто не начал, иначе —
     ValueError. У ещё не начатых слов обновляется день открытия (при смене N)."""
     slots = bonus_slots(tournament)
@@ -105,10 +105,11 @@ async def sync_words(session: AsyncSession, tournament: Tournament) -> None:
     if slots == 0:
         return
     used = await crud._get_used_words(session, tournament.id)
-    length = tournament.bonus_default_length or MAX_BONUS_LENGTH_DEFAULT
+    default_length = tournament.bonus_default_length or MAX_BONUS_LENGTH_DEFAULT
     for number in range(1, slots + 1):
         dw = existing.get(number)
         if dw is None:
+            length = lengths[number - 1] if lengths and number <= len(lengths) else default_length
             word = pick_word_for_label(f"bonus:{tournament.id}:{number}", used, length)
             used.add(word)
             session.add(DailyWord(

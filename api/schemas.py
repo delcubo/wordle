@@ -120,6 +120,8 @@ class TournamentOut(BaseModel):
     archived: bool = False
     notify_admin: bool = False  # присылать админу в Telegram уведомления о завершённых партиях
     first_place: int = 1  # только tiebreak: с какого места разыгрывается диапазон (показ мест)
+    # длины бонусных слов по номерам (первое — бонус 1 и т.д.), только при создании; не заданные — bonus_default_length
+    bonus_lengths: list[int] | None = None
     note: str | None = None
     third_place_match: bool = False  # опция "игра за 3 место" (сетка плей-офф)
     words_count: int | None = None  # только marathon
