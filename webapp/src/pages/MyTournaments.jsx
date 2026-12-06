@@ -11,6 +11,15 @@ export default function MyTournaments() {
   const [error, setError] = useState("");
   const [theme, setTheme] = useState("dark");
   const [hallAvailable, setHallAvailable] = useState(false);
+  const [stats, setStats] = useState(null);
+
+  useEffect(() => {
+    // личная статистика по всем розыгрышам; блок скрыт, если админ его выключил или игр ещё нет
+    fetch(`/api/game/stats?token=${encodeURIComponent(token)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setStats(d && d.enabled && d.games > 0 ? d : null))
+      .catch(() => setStats(null));
+  }, [token]);
 
   useEffect(() => {
     // ссылка на зал славы показывается, только когда он открыт для этого игрока
@@ -64,6 +73,15 @@ export default function MyTournaments() {
             </Link>
           ))}
         </div>
+        {stats && (
+          <div style={{ ...statsStyle, marginTop: tournaments && tournaments.length > 0 ? 10 : 0 }}>
+            <div style={{ fontWeight: 600, fontSize: 15 }}>Моя статистика</div>
+            <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 6 }}>По всем розыгрышам</div>
+            <StatRow label="Успешных игр" value={stats.success_percent != null ? `${stats.success_percent}%` : "—"} theme={theme} />
+            <StatRow label="В среднем попыток" value={stats.avg_attempts != null ? String(stats.avg_attempts) : "—"} theme={theme} />
+            <StatRow label="Всего отгадано слов" value={String(stats.solved)} theme={theme} />
+          </div>
+        )}
         {hallAvailable && (
           <>
             {/* линия отделяет зал славы от розыгрышей; отступы до и после — одинаковые */}
@@ -84,6 +102,24 @@ export default function MyTournaments() {
     </div>
   );
 }
+
+function StatRow({ label, value, theme }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "5px 0", fontSize: 14 }}>
+      <span>{label}</span>
+      <span style={{ fontWeight: 600, fontSize: 16, color: theme === "light" ? "#9a7b00" : "#f2d249" }}>{value}</span>
+    </div>
+  );
+}
+
+const statsStyle = {
+  padding: "12px 14px",
+  borderRadius: 8,
+  border: "1px solid var(--border)",
+  background: "var(--bg-secondary)",
+  color: "var(--fg)",
+  boxSizing: "border-box",
+};
 
 const pageStyle = {
   minHeight: "100vh",

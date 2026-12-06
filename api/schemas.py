@@ -16,6 +16,24 @@ class ThemeUpdateRequest(BaseModel):
     theme: str  # "dark" | "light"
 
 
+class PlayerStatsSettingOut(BaseModel):
+    enabled: bool
+
+
+class PlayerStatsSettingRequest(BaseModel):
+    enabled: bool
+
+
+class PlayerStatsOut(BaseModel):
+    """Блок «Моя статистика» игрока. enabled=False — выключено админом; остальные поля пусты
+    (и пока нет ни одной законченной игры — тоже: блок тогда не показывается)."""
+    enabled: bool
+    games: int = 0
+    solved: int = 0
+    success_percent: int | None = None
+    avg_attempts: float | None = None
+
+
 # ---------- Словарь: исключённые слова ----------
 
 class ExcludedWordOut(BaseModel):
@@ -102,6 +120,8 @@ class TournamentConfigRequest(BaseModel):
     bonus_enabled: bool = False  # standard/championship: бонусные слова
     bonus_every_days: int | None = None  # бонус за каждые N дней без пропуска
     bonus_default_length: int = 6  # длина новых бонусных слов
+    # длины бонусных слов по номерам (первое — бонус 1 и т.д.), только при создании; не заданные — bonus_default_length
+    bonus_lengths: list[int] | None = None
 
 
 class TournamentOut(BaseModel):
@@ -120,8 +140,6 @@ class TournamentOut(BaseModel):
     archived: bool = False
     notify_admin: bool = False  # присылать админу в Telegram уведомления о завершённых партиях
     first_place: int = 1  # только tiebreak: с какого места разыгрывается диапазон (показ мест)
-    # длины бонусных слов по номерам (первое — бонус 1 и т.д.), только при создании; не заданные — bonus_default_length
-    bonus_lengths: list[int] | None = None
     note: str | None = None
     third_place_match: bool = False  # опция "игра за 3 место" (сетка плей-офф)
     words_count: int | None = None  # только marathon

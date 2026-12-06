@@ -49,6 +49,7 @@ export default function AdminDashboard() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [theme, setTheme] = useState("dark");
+  const [playerStats, setPlayerStats] = useState(true);
   const [teamsVersion, setTeamsVersion] = useState(0); // меняется при правке команд — командная таблица перечитывается
   const [entriesVersion, setEntriesVersion] = useState(0); // меняется при удалении игрока — панели тай-брейка перечитываются
   const [modes, setModes] = useState(() => modeHelpers([]));
@@ -88,6 +89,7 @@ export default function AdminDashboard() {
 
   async function refreshTheme() {
     setTheme((await api("/api/admin/settings/theme")).theme);
+    setPlayerStats((await api("/api/admin/settings/player-stats")).enabled);
   }
 
   async function loadModes() {
@@ -133,6 +135,11 @@ export default function AdminDashboard() {
     setTheme(next);
   }
 
+  async function handleTogglePlayerStats() {
+    const res = await api("/api/admin/settings/player-stats", { method: "PATCH", body: JSON.stringify({ enabled: !playerStats }) });
+    setPlayerStats(res.enabled);
+  }
+
   if (loading) return <Centered>Загрузка...</Centered>;
 
   return (
@@ -149,6 +156,9 @@ export default function AdminDashboard() {
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <button onClick={handleToggleTheme} style={{ ...ghostButtonStyle, whiteSpace: "nowrap" }} title="Тема оформления для игроков (не влияет на саму админ-панель)">
               {isMobile ? "Тема" : "Тема игроков"}: {theme === "dark" ? "тёмная" : "светлая"}
+            </button>
+            <button onClick={handleTogglePlayerStats} style={{ ...ghostButtonStyle, whiteSpace: "nowrap" }} title="Блок «Моя статистика» на странице игрока «Мои игры» — включается и выключается сразу для всех">
+              {isMobile ? "Статистика" : "Статистика игроков"}: {playerStats ? "вкл" : "выкл"}
             </button>
             <button onClick={handleLogout} style={ghostButtonStyle}>Выйти</button>
           </div>

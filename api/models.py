@@ -456,6 +456,8 @@ class AppSettings(Base):
     hall_test_user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    # Блок «Моя статистика» на странице «Мои игры» (api/player_stats.py): общий выключатель для всех игроков.
+    player_stats_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
 
 
 class ExcludedWord(Base):

@@ -18,7 +18,9 @@ from api.admin_auth import (
     SESSION_MAX_AGE_SECONDS,
 )
 from api.database import get_session
-from api.schemas import AdminLoginRequest, ThemeOut, ThemeUpdateRequest
+from api.schemas import (
+    AdminLoginRequest, ThemeOut, ThemeUpdateRequest, PlayerStatsSettingOut, PlayerStatsSettingRequest,
+)
 
 router = APIRouter()
 
@@ -82,3 +84,21 @@ async def update_theme_setting(
         raise HTTPException(status_code=400, detail="Тема может быть только 'dark' или 'light'")
     settings = await crud.set_theme(session, payload.theme)
     return ThemeOut(theme=settings.theme)
+
+
+@router.get("/settings/player-stats", response_model=PlayerStatsSettingOut)
+async def get_player_stats_setting(session: AsyncSession = Depends(get_session), _: None = Depends(require_admin)):
+    settings = await crud.get_app_settings(session)
+    return PlayerStatsSettingOut(enabled=settings.player_stats_enabled)
+
+
+@router.patch("/settings/player-stats", response_model=PlayerStatsSettingOut)
+async def update_player_stats_setting(
+    payload: PlayerStatsSettingRequest, session: AsyncSession = Depends(get_session), _: None = Depends(require_admin)
+):
+    """Показывать ли игрокам блок «Моя статистика» — общий выключатель для всех сразу."""
+    settings = await crud.get_app_settings(session)
+    settings.player_stats_enabled = payload.enabled
+    session.add(settings)
+    await session.commit()
+    return PlayerStatsSettingOut(enabled=settings.player_stats_enabled)

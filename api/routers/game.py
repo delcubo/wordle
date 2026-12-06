@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.database import get_session
 from api.schemas import (
     TodayWordStatus, GuessRequest, GuessResponse, LetterState, MyTournamentOut, BracketTodayStatus, ThemeOut,
-    BonusStateOut, BonusTodayStatus, BonusGuessRequest,
+    BonusStateOut, BonusTodayStatus, BonusGuessRequest, PlayerStatsOut,
 )
 from api.wordle_logic import check_guess, is_solved
 from api.scoring import calculate_points
@@ -21,7 +21,7 @@ from api.dictionary import is_valid_word
 from api.tournament_time import today, day_number_for_date, next_publish_at, effective_status, TOURNAMENT_TZ
 from api.models import TournamentType, TournamentStatus, PlayoffMatchStatus
 from api.tournament_title import render_tournament_title, THIRD_PLACE_STAGE
-from api import crud, tiebreak, bracket_game, notify, marathon, bonus
+from api import crud, tiebreak, bracket_game, notify, marathon, bonus, player_stats
 from api.report import build_report_text, build_marathon_summary_text
 from api import teams
 from api.word_plan import base_length
@@ -80,6 +80,16 @@ async def _entry_round_number(session: AsyncSession, tournament, entry_id: int) 
         # игрокам из разных подгрупп одного раунда показывались бы разные номера.
         return round_.round_number if round_ else None
     return await _entry_bracket_round(session, tournament.id, entry_id)
+
+
+@router.get("/stats", response_model=PlayerStatsOut)
+async def my_stats(token: str, session: AsyncSession = Depends(get_session)):
+    """Личная статистика игрока по всем розыгрышам (блок на странице «Мои игры»); выключается админом."""
+    user = await _authenticate_user(session, token)
+    settings = await crud.get_app_settings(session)
+    if not settings.player_stats_enabled:
+        return PlayerStatsOut(enabled=False)
+    return PlayerStatsOut(enabled=True, **await player_stats.compute_player_stats(session, user.id))
 
 
 @router.get("/my-tournaments", response_model=list[MyTournamentOut])
