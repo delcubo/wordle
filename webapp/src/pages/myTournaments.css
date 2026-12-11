@@ -10,9 +10,9 @@
 }
 
 .my-games-card {
-  display: flex;
-  align-items: center;
-  min-height: 80px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   box-sizing: border-box;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -20,21 +20,21 @@
 }
 
 .my-games-link {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-self: stretch;
-  justify-content: center;
-  min-width: 0;
+  display: block;
   padding: 8px 10px;
   border-radius: 8px;
   color: inherit;
   text-decoration: none;
 }
 
+.my-games-link:not(:last-child) {
+  padding-bottom: 0;
+}
+
 .my-games-heading {
   display: flex;
   align-items: flex-start;
+  justify-content: center;
   gap: 5px;
   font-weight: 600;
 }
@@ -46,6 +46,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   line-height: 1.2;
+  text-align: center;
 }
 
 .my-games-bonus {
@@ -58,12 +59,45 @@
 }
 
 .my-games-meta {
-  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
   margin-top: 3px;
   opacity: 0.7;
   font-size: 13px;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.my-games-meta > :first-child {
+  flex: none;
+}
+
+.my-games-callsign {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.my-games-results-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  margin: 0 10px 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.my-games-results-action > :first-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .my-games-results-button {
@@ -78,10 +112,6 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-}
-
-.my-games-card > .my-games-results-button {
-  margin-right: 10px;
 }
 
 .player-results-panel {

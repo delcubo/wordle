@@ -67,16 +67,18 @@ export default function MyTournaments() {
                     </span>
                   )}
                 </div>
-                <div className="my-games-meta" title={t.callsign}>
-                  {STATUS_LABEL[t.status] || t.status} · ваш позывной: {t.callsign}
+                <div className="my-games-meta">
+                  <span>{STATUS_LABEL[t.status] || t.status} · ваш позывной:</span>
+                  <span className="my-games-callsign" title={t.callsign}>{t.callsign}</span>
                 </div>
               </Link>
               {t.player_results_enabled && (
                 <button
-                  type="button" className="my-games-results-button" aria-haspopup="dialog"
+                  type="button" className="my-games-results-action" aria-haspopup="dialog"
                   aria-label={`Результаты: ${t.title}`} onClick={() => setResultsTournament(t)}
                 >
-                  Результаты
+                  <span>Результаты</span>
+                  <span aria-hidden="true">→</span>
                 </button>
               )}
             </div>
