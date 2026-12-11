@@ -77,8 +77,7 @@ export default function MyTournaments() {
                   type="button" className="my-games-results-action" aria-haspopup="dialog"
                   aria-label={`Результаты: ${t.title}`} onClick={() => setResultsTournament(t)}
                 >
-                  <span>Результаты</span>
-                  <span aria-hidden="true">→</span>
+                  Результаты
                 </button>
               )}
             </div>
