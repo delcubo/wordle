@@ -5,6 +5,7 @@ import PlayerResults from "./PlayerResults.jsx";
 import "./myTournaments.css";
 
 const STATUS_LABEL = { draft: "не начался", active: "идёт", tiebreak: "тай-брейк", playoff: "плей-офф", finished: "завершён" };
+const RESULTS_LABEL = { standard: "Таблица" };
 
 export default function MyTournaments() {
   const { token } = useParams();
@@ -75,9 +76,9 @@ export default function MyTournaments() {
               {t.player_results_enabled && (
                 <button
                   type="button" className="my-games-results-action" aria-haspopup="dialog"
-                  aria-label={`Результаты: ${t.title}`} onClick={() => setResultsTournament(t)}
+                  aria-label={`${RESULTS_LABEL[t.type] ?? "Результаты"}: ${t.title}`} onClick={() => setResultsTournament(t)}
                 >
-                  Результаты
+                  {RESULTS_LABEL[t.type] ?? "Результаты"}
                 </button>
               )}
             </div>
