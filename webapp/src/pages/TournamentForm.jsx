@@ -122,6 +122,7 @@ export function valuesFromTournament(t) {
     third_place_match: !!t.third_place_match, teams_enabled: !!t.teams_enabled, bonus_enabled: !!t.bonus_enabled,
     bonus_every_days: t.bonus_every_days ?? "", bonus_default_length: t.bonus_default_length || 6, bonus_lengths: [],
     notify_admin: !!t.notify_admin, player_results_enabled: !!t.player_results_enabled,
+    player_results_period: t.player_results_period ?? "current",
   };
 }
 
@@ -155,6 +156,7 @@ function createPayload(type, v, has) {
 function settingsPayload(t, v, has, todayIso) {
   const body = { title: v.title, hashtag: v.hashtag, note: v.note, notify_admin: v.notify_admin };
   if (has("player_results")) body.player_results_enabled = v.player_results_enabled;
+  if (t.type === "standard") body.player_results_period = v.player_results_period;
   if (has("first_place")) body.first_place = Number(v.first_place) || 1;
   if (has("teams")) body.teams_enabled = v.teams_enabled;
   if (has("end_date")) {
@@ -466,6 +468,19 @@ export function TournamentSettings({ tournament, onSaved }) {
     <form onSubmit={handleSave} style={{ background: "#1c1c1e", borderRadius: 10, padding: 16, marginTop: 20, maxWidth: 640 }}>
       <h3 style={{ marginTop: 0 }}>Настройки «{tournament.title}»</h3>
       <FieldsForm type={tournament.type} mode="edit" values={values} set={set} tournament={tournament} />
+      {tournament.type === "standard" && values.player_results_enabled && (
+        <label style={{ ...labelStyle, marginTop: 14 }}>
+          Какие результаты показывать игрокам
+          <select
+            value={values.player_results_period}
+            onChange={(e) => set("player_results_period", e.target.value)}
+            style={{ ...inputStyle, display: "block", marginTop: 3 }}
+          >
+            <option value="current">Текущие результаты</option>
+            <option value="completed_day">За последний завершённый день</option>
+          </select>
+        </label>
+      )}
       {error && <div style={{ color: "#e5484d", marginTop: 10 }}>{error}</div>}
       <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 14 }}>
         <button type="submit" disabled={busy} style={buttonStyle}>Сохранить</button>

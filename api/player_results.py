@@ -18,8 +18,12 @@ async def build_player_results(
     elif tournament.type == TournamentType.knockout:
         results = PlayerTournamentResults(matches=await _matches(session, tournament, entry))
     else:
-        rows = await compute_standings(session, tournament)
-        results = PlayerTournamentResults(result_label="Очки", rows=[
+        as_of_day = None
+        if tournament.player_results_period == "completed_day":
+            current_day = day_number_for_date(tournament.start_date, today())
+            as_of_day = max(0, min(current_day - 1, tournament.duration_days))
+        rows = await compute_standings(session, tournament, max_day=as_of_day) if as_of_day != 0 else []
+        results = PlayerTournamentResults(as_of_day=as_of_day, result_label="Очки", rows=[
             PlayerResultRow(
                 place=row.place, name=row.callsign,
                 result="Вылетел" if row.eliminated else str(row.total_points),

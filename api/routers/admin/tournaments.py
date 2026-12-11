@@ -215,6 +215,11 @@ async def update_tournament_settings(
             raise HTTPException(status_code=400, detail="Для этого режима результаты игрокам недоступны")
         tournament.player_results_enabled = payload.player_results_enabled
 
+    if payload.player_results_period is not None:
+        if tournament.type != TournamentType.standard:
+            raise HTTPException(status_code=400, detail="Период результатов настраивается только в Стандартном режиме")
+        tournament.player_results_period = payload.player_results_period
+
     if payload.title is not None:
         tournament.title = payload.title
 

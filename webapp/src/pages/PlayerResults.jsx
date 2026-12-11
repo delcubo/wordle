@@ -60,6 +60,7 @@ export default function PlayerResults({ token, tournament, onClose }) {
       {!data && !error && <p role="status">Загружаем результаты…</p>}
       {data && (
         <>
+          {data.as_of_day > 0 && <p className="player-results-caption">По итогам дня #д{data.as_of_day}</p>}
           {personalRow?.place && personalRow.place !== "—" && (
             <p className="player-results-summary">
               {data.name_label === "Команда" ? "Место вашей команды" : "Ваше место"}: {personalRow.place}
@@ -95,7 +96,9 @@ export default function PlayerResults({ token, tournament, onClose }) {
               ))}
             </ul>
           )}
-          {data.rows.length === 0 && data.matches.length === 0 && <p>Результатов пока нет.</p>}
+          {data.rows.length === 0 && data.matches.length === 0 && (
+            <p>{data.as_of_day === 0 ? "Первый игровой день ещё не завершён." : "Результатов пока нет."}</p>
+          )}
         </>
       )}
     </dialog>

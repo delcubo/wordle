@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 from pydantic import BaseModel
 
 
@@ -140,6 +141,7 @@ class TournamentOut(BaseModel):
     archived: bool = False
     notify_admin: bool = False  # присылать админу в Telegram уведомления о завершённых партиях
     player_results_enabled: bool = False
+    player_results_period: Literal["current", "completed_day"] = "current"
     first_place: int = 1  # только tiebreak: с какого места разыгрывается диапазон (показ мест)
     note: str | None = None
     third_place_match: bool = False  # опция "игра за 3 место" (сетка плей-офф)
@@ -166,6 +168,7 @@ class TournamentSettingsUpdateRequest(BaseModel):
     start_date: date | None = None  # только пока розыгрыш ещё не стартовал
     notify_admin: bool | None = None
     player_results_enabled: bool | None = None
+    player_results_period: Literal["current", "completed_day"] | None = None
     first_place: int | None = None  # только tiebreak
     third_place_match: bool | None = None  # только championship/knockout, сетка от 4 участников
     words_count: int | None = None  # только marathon: число слов (вверх — можно всегда, вниз — пока слова не начаты)
@@ -349,6 +352,7 @@ class PlayerResultMatch(BaseModel):
 
 class PlayerTournamentResults(BaseModel):
     finished: bool = False
+    as_of_day: int | None = None
     result_label: str | None = None
     name_label: str = "Игрок"
     rows: list[PlayerResultRow] = []

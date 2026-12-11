@@ -119,6 +119,7 @@ class Tournament(Base):
     # розыгрыше (см. api/notify.py) — по умолчанию выключено.
     notify_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     player_results_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    player_results_period: Mapped[str] = mapped_column(String(20), default="current", server_default="current")
     # Окончательный порядок для групп с общим местом по итогам тай-брейка (только
     # standard): [{"entry_ids": [лучший, ..., худший], "source": "название"}].
     # Применяется к итоговой таблице — см. api/scoring.py::build_standings.
