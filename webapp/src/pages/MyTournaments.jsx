@@ -76,8 +76,11 @@ export default function MyTournaments() {
             </Link>
           ))}
         </div>
+        {(stats || hallAvailable) && tournaments?.length > 0 && (
+          <div style={{ borderTop: "1px solid var(--border)", margin: "18px 0" }} />
+        )}
         {stats && (
-          <div style={{ ...statsStyle, marginTop: tournaments && tournaments.length > 0 ? 10 : 0 }}>
+          <div style={statsStyle}>
             <button
               type="button"
               aria-expanded={statsExpanded}
@@ -103,20 +106,14 @@ export default function MyTournaments() {
           </div>
         )}
         {hallAvailable && (
-          <>
-            {/* линия отделяет зал славы от розыгрышей; отступы до и после — одинаковые */}
-            {tournaments && tournaments.length > 0 && (
-              <div style={{ borderTop: "1px solid var(--border)", margin: "18px 0" }} />
-            )}
-            <Link to={`/play/${token}/hall`} style={{ ...hallStyle, ...(theme === "light" ? hallLight : hallDark) }}>
-              <img src="/hall-emblem.webp" alt="" style={{ ...emblemStyle, boxShadow: `0 0 0 1.5px ${theme === "light" ? "#c9a24c" : "#a98a3f"}` }} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: 15, color: "var(--fg)" }}>Зал славы</div>
-                <div style={{ fontSize: 12, marginTop: 2, color: theme === "light" ? "#5f6b5b" : "#8f9c8f" }}>Хроника чемпионов</div>
-              </div>
-              <span style={{ fontSize: 20, color: "#6f8a63" }}>›</span>
-            </Link>
-          </>
+          <Link to={`/play/${token}/hall`} style={{ ...hallStyle, ...(theme === "light" ? hallLight : hallDark), marginTop: stats ? 10 : 0 }}>
+            <img src="/hall-emblem.webp" alt="" style={{ ...emblemStyle, boxShadow: `0 0 0 1.5px ${theme === "light" ? "#c9a24c" : "#a98a3f"}` }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 600, fontSize: 15, color: "var(--fg)" }}>Зал славы</div>
+              <div style={{ fontSize: 12, marginTop: 2, color: theme === "light" ? "#5f6b5b" : "#8f9c8f" }}>Хроника чемпионов</div>
+            </div>
+            <span style={{ fontSize: 20, color: "#6f8a63" }}>›</span>
+          </Link>
         )}
       </div>
     </div>
