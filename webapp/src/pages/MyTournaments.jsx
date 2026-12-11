@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { fetchTheme, themeVars } from "../theme.js";
 
@@ -12,8 +12,11 @@ export default function MyTournaments() {
   const [theme, setTheme] = useState("dark");
   const [hallAvailable, setHallAvailable] = useState(false);
   const [stats, setStats] = useState(null);
+  const [statsExpanded, setStatsExpanded] = useState(false);
+  const statsContentId = useId();
 
   useEffect(() => {
+    setStatsExpanded(false);
     // личная статистика по всем розыгрышам; блок скрыт, если админ его выключил или игр ещё нет
     fetch(`/api/game/stats?token=${encodeURIComponent(token)}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -75,11 +78,28 @@ export default function MyTournaments() {
         </div>
         {stats && (
           <div style={{ ...statsStyle, marginTop: tournaments && tournaments.length > 0 ? 10 : 0 }}>
-            <div style={{ fontWeight: 600, fontSize: 15 }}>Моя статистика</div>
-            <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 6 }}>По всем розыгрышам</div>
-            <StatRow label="Успешных игр" value={stats.success_percent != null ? `${stats.success_percent}%` : "—"} theme={theme} />
-            <StatRow label="В среднем попыток" value={stats.avg_attempts != null ? String(stats.avg_attempts) : "—"} theme={theme} />
-            <StatRow label="Всего отгадано слов" value={String(stats.solved)} theme={theme} />
+            <button
+              type="button"
+              aria-expanded={statsExpanded}
+              aria-controls={statsContentId}
+              onClick={() => setStatsExpanded((expanded) => !expanded)}
+              style={statsToggleStyle}
+            >
+              Моя статистика
+              <span aria-hidden="true" style={{
+                width: 7,
+                height: 7,
+                border: "solid currentColor",
+                borderWidth: "0 2px 2px 0",
+                transform: statsExpanded ? "rotate(225deg)" : "rotate(45deg)",
+              }} />
+            </button>
+            <div id={statsContentId} hidden={!statsExpanded} style={{ padding: "0 14px 12px" }}>
+              <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 6 }}>По всем розыгрышам</div>
+              <StatRow label="Успешных игр" value={stats.success_percent != null ? `${stats.success_percent}%` : "—"} theme={theme} />
+              <StatRow label="В среднем попыток" value={stats.avg_attempts != null ? String(stats.avg_attempts) : "—"} theme={theme} />
+              <StatRow label="Всего отгадано слов" value={String(stats.solved)} theme={theme} />
+            </div>
           </div>
         )}
         {hallAvailable && (
@@ -113,12 +133,28 @@ function StatRow({ label, value, theme }) {
 }
 
 const statsStyle = {
-  padding: "12px 14px",
   borderRadius: 8,
   border: "1px solid var(--border)",
   background: "var(--bg-secondary)",
   color: "var(--fg)",
   boxSizing: "border-box",
+};
+
+const statsToggleStyle = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  width: "100%",
+  minHeight: 44,
+  padding: "0 16px 0 14px",
+  border: 0,
+  borderRadius: 8,
+  background: "transparent",
+  color: "inherit",
+  font: "inherit",
+  fontWeight: 600,
+  fontSize: 15,
+  cursor: "pointer",
 };
 
 const pageStyle = {
