@@ -358,6 +358,7 @@ class PlayerTournamentResults(BaseModel):
 class TodayWordStatus(BaseModel):
     has_word_today: bool
     already_played: bool
+    daily_word_id: int | None = None  # идентификатор сетки для Стандартного и Бессрочного режимов
     day_number: int | None = None
     attempts_used: int | None = None
     solved: bool | None = None
@@ -434,6 +435,7 @@ class GuessRequest(BaseModel):
     token: str
     tournament_id: int
     guess: str
+    daily_word_id: int | None = None
 
 
 class LetterState(BaseModel):

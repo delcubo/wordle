@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import WordGrid, { flipTotalMs, INVALID_SHAKE_MS } from "../components/WordGrid.jsx";
 import Keyboard from "../components/Keyboard.jsx";
 import ResultModal from "../components/ResultModal.jsx";
+import DayRolloverDialog from "../components/DayRolloverDialog.jsx";
 import { fetchTheme, themeVars } from "../theme.js";
 
 const MAX_ATTEMPTS = 6;
@@ -62,6 +63,8 @@ export default function PlayerGame() {
   // красными буквами вместо надписи об ошибке (надпись меняла размер поля)
   const [invalidShake, setInvalidShake] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [dailyWordId, setDailyWordId] = useState(null);
+  const [dayRollover, setDayRollover] = useState(null);
   // Марафон (несколько слов подряд): { index, total } | null; pendingNext — слово
   // закончено, следующее открывается по кнопке (попап можно закрыть, кнопка остаётся)
   const [marathon, setMarathon] = useState(null);
@@ -119,6 +122,7 @@ export default function PlayerGame() {
   }
 
   function applyStandardStatus(data) {
+    setDailyWordId(data.daily_word_id ?? null);
     setCallsign(data.callsign || "");
     setTournamentTitle(data.tournament_title || "");
     setHashtag(data.hashtag || null);
@@ -388,8 +392,8 @@ export default function PlayerGame() {
     }
   }
 
-  async function fetchStandardStatus() {
-    const res = await fetch(`/api/game/today?token=${encodeURIComponent(token)}&tournament_id=${tournamentId}`);
+  async function fetchStandardStatus({ requireSuccess = false } = {}) {
+    const res = await fetch(`/api/game/today?token=${encodeURIComponent(token)}&tournament_id=${tournamentId}`, { cache: "no-store" });
     if (res.status === 404 || res.status === 403) {
       // Сервер различает: неверный токен игрока ("Ссылка недействительна") и
       // рабочий токен, но недоступный розыгрыш (не участвует / не существует) —
@@ -399,6 +403,7 @@ export default function PlayerGame() {
       setInvalidLink(detail === "Ссылка недействительна" ? "token" : "tournament");
       return null;
     }
+    if (requireSuccess && !res.ok) throw new Error("Не удалось загрузить статус игры.");
     return res.json();
   }
 
@@ -408,6 +413,8 @@ export default function PlayerGame() {
   }
 
   useEffect(() => {
+    setDayRollover(null);
+    setDailyWordId(null);
     async function load() {
       try {
         const standardData = await fetchStandardStatus();
@@ -440,12 +447,36 @@ export default function PlayerGame() {
   }, [token, tournamentId]);
 
   function handleLetter(letter) {
-    if (gameOver || currentGuess.length >= wordLength) return;
+    if (gameOver || dayRollover || currentGuess.length >= wordLength) return;
     setCurrentGuess((g) => g + letter);
   }
 
   function handleBackspace() {
+    if (dayRollover) return;
     setCurrentGuess((g) => g.slice(0, -1));
+  }
+
+  async function handleRolloverContinue() {
+    if (dayRollover.loading) return;
+    setDayRollover({ ...dayRollover, loading: true, error: "" });
+    try {
+      const fresh = await fetchStandardStatus({ requireSuccess: true });
+      if (fresh) {
+        setCurrentGuess("");
+        setAnimateRowIndex(null);
+        setInvalidShake(null);
+        setModal(null);
+        if (!fresh.has_word_today) {
+          setRows(buildRows([], []));
+          setLetterStates({});
+          setActiveRowIndex(-1);
+        }
+        applyStandardStatus(fresh);
+      }
+      setDayRollover(null);
+    } catch {
+      setDayRollover({ ...dayRollover, loading: false, error: "Не удалось обновить игру. Попробуйте ещё раз." });
+    }
   }
 
   async function handleNextWord() {
@@ -466,7 +497,7 @@ export default function PlayerGame() {
     // того, как currentGuess очистится, уходит отдельным, полностью валидным
     // запросом с тем же словом и списывает игроку ещё одну попытку (см.
     // пункт бэклога — так игрок терял по три попытки на одно и то же слово).
-    if (submitting || currentGuess.length !== wordLength || gameOver) return;
+    if (submitting || currentGuess.length !== wordLength || gameOver || dayRollover) return;
 
     setSubmitting(true);
     try {
@@ -479,10 +510,15 @@ export default function PlayerGame() {
         body: JSON.stringify({
           token, tournament_id: Number(tournamentId), guess: currentGuess,
           ...(bonusNumber != null ? { number: bonusNumber } : {}),
+          ...(endpoint === "/api/game/guess" && dailyWordId != null ? { daily_word_id: dailyWordId } : {}),
         }),
       });
 
       if (!res.ok) {
+        if (endpoint === "/api/game/guess" && res.status === 409) {
+          setDayRollover({ finished: res.headers.get("X-Wordle-Day") === "finished" });
+          return;
+        }
         const err = await res.json().catch(() => ({}));
         if (err.detail === "Такого слова нет в словаре") {
           triggerInvalidShake();
@@ -707,10 +743,11 @@ export default function PlayerGame() {
           onLetter={handleLetter}
           onEnter={handleEnter}
           onBackspace={handleBackspace}
-          disabled={submitting}
+          disabled={submitting || dayRollover != null}
         />
       </div>
-      {modal && (
+      {dayRollover && <DayRolloverDialog {...dayRollover} onContinue={handleRolloverContinue} />}
+      {modal && !dayRollover && (
         <ResultModal
           title={modal.title}
           callsign={modal.callsign ?? callsign}

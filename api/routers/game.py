@@ -33,6 +33,15 @@ logger = logging.getLogger("wordle.game")
 router = APIRouter(prefix="/game", tags=["game"])
 
 MAX_ATTEMPTS = 6
+DAY_BOUND_GUESS_TYPES = (TournamentType.standard, TournamentType.endless)
+
+
+def _day_changed(*, finished: bool = False) -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail="Игровой день сменился. Обновите игру — попытка не засчитана.",
+        headers={"X-Wordle-Day": "finished"} if finished else None,
+    )
 
 
 @router.get("/theme", response_model=ThemeOut)
@@ -372,7 +381,7 @@ async def _marathon_status(session: AsyncSession, tournament, entry) -> TodayWor
     )
 
 
-async def _resolve_context(session: AsyncSession, token: str, tournament_id: int):
+async def _resolve_context(session: AsyncSession, token: str, tournament_id: int, *, for_guess: bool = False):
     """
     Находит пользователя, его участие (entry) в указанном розыгрыше и слово на
     сегодняшний день этого розыгрыша. daily_word может быть None, если розыгрыш
@@ -436,7 +445,11 @@ async def _resolve_context(session: AsyncSession, token: str, tournament_id: int
     if tournament.duration_days is not None and day_number > tournament.duration_days:
         return entry, tournament, None
 
-    daily_word = await crud.get_or_suggest_daily_word(session, tournament, day_number)
+    if for_guess and tournament.type in DAY_BOUND_GUESS_TYPES:
+        # У показанной сетки слово уже есть. Отправка со старой сетки не должна создавать новое.
+        daily_word = await crud.get_daily_word_by_day(session, tournament.id, day_number)
+    else:
+        daily_word = await crud.get_or_suggest_daily_word(session, tournament, day_number)
     return entry, tournament, daily_word
 
 
@@ -511,11 +524,13 @@ async def get_today_status(token: str, tournament_id: int, session: AsyncSession
     # day_number связанного DailyWord — см. пункт бэклога (та же путаница,
     # что чинили в _entry_round_number).
     report_day_number = round_number if is_tiebreak else daily_word.day_number
+    daily_word_id = daily_word.id if tournament.type in DAY_BOUND_GUESS_TYPES else None
 
     attempt = await crud.get_attempt(session, entry.id, daily_word.id)
     if attempt is None:
         return TodayWordStatus(
             has_word_today=True, already_played=False, day_number=report_day_number, max_attempts=MAX_ATTEMPTS,
+            daily_word_id=daily_word_id,
             callsign=entry.callsign, tournament_title=tournament_title, base_title=tournament.title,
             is_endless=is_endless, hashtag=tournament.hashtag,
             is_tiebreak=is_tiebreak, tiebreak_started=tiebreak_started, tiebreak_place=shown_tiebreak_place,
@@ -533,6 +548,7 @@ async def get_today_status(token: str, tournament_id: int, session: AsyncSession
     return TodayWordStatus(
         has_word_today=True,
         already_played=already_played,
+        daily_word_id=daily_word_id,
         day_number=report_day_number,
         attempts_used=attempt.attempts_used,
         solved=attempt.solved,
@@ -560,9 +576,19 @@ async def get_today_status(token: str, tournament_id: int, session: AsyncSession
 async def submit_guess(payload: GuessRequest, session: AsyncSession = Depends(get_session)):
     guess = payload.guess.strip().lower()
 
-    entry, tournament, daily_word = await _resolve_context(session, payload.token, payload.tournament_id)
+    entry, tournament, daily_word = await _resolve_context(
+        session, payload.token, payload.tournament_id, for_guess=True,
+    )
+    day_bound = tournament.type in DAY_BOUND_GUESS_TYPES
     if daily_word is None:
+        if day_bound and not tournament.paused:
+            unavailable = _unavailable_info(tournament, day_number_for_date(tournament.start_date, today()))
+            if unavailable.get("unavailable_reason") != "not_started":
+                raise _day_changed(finished=unavailable.get("unavailable_reason") == "finished")
         raise HTTPException(status_code=400, detail="Слово дня сегодня недоступно")
+
+    if day_bound and payload.daily_word_id != daily_word.id:
+        raise _day_changed()
 
     # длина догадки — длина текущего слова (у разных розыгрышей и позиций она своя)
     length = len(daily_word.word)
@@ -573,7 +599,14 @@ async def submit_guess(payload: GuessRequest, session: AsyncSession = Depends(ge
 
     # Состояние попытки хранится на сервере и привязано к entry.id — открытие той же
     # персональной ссылки с другого устройства не даёт мошеннически начать заново.
+    start_date, duration_days, day_number = tournament.start_date, tournament.duration_days, daily_word.day_number
     attempt = await crud.get_or_create_attempt(session, entry.id, daily_word.id)
+    # Блокировка попытки может задержать запрос до следующего игрового дня.
+    # При отклонении незакоммиченная новая строка откатится вместе с сессией.
+    if day_bound:
+        current_day = day_number_for_date(start_date, today())
+        if current_day != day_number:
+            raise _day_changed(finished=duration_days is not None and current_day > duration_days)
 
     if attempt.solved or attempt.attempts_used >= MAX_ATTEMPTS:
         raise HTTPException(status_code=400, detail="Попытки на сегодня исчерпаны")
