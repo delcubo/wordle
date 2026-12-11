@@ -101,6 +101,7 @@ const FIELDS = [
       : null),
   },
   { key: "bonus", group: "extras", module: "bonus", kind: "bonus", label: "Бонусные слова" },
+  { key: "player_results_enabled", group: "base", module: "player_results", kind: "checkbox", editOnly: true, label: "Показывать результаты игрокам" },
 
   { key: "notify_admin", group: "notify", kind: "notify", editOnly: true, label: "Уведомлять меня в Telegram, когда игрок закончил партию" },
 ];
@@ -120,7 +121,7 @@ export function valuesFromTournament(t) {
     bracket_size: t.bracket_size ?? "", end_date: t.end_date || "", first_place: t.first_place ?? 1,
     third_place_match: !!t.third_place_match, teams_enabled: !!t.teams_enabled, bonus_enabled: !!t.bonus_enabled,
     bonus_every_days: t.bonus_every_days ?? "", bonus_default_length: t.bonus_default_length || 6, bonus_lengths: [],
-    notify_admin: !!t.notify_admin,
+    notify_admin: !!t.notify_admin, player_results_enabled: !!t.player_results_enabled,
   };
 }
 
@@ -153,6 +154,7 @@ function createPayload(type, v, has) {
 
 function settingsPayload(t, v, has, todayIso) {
   const body = { title: v.title, hashtag: v.hashtag, note: v.note, notify_admin: v.notify_admin };
+  if (has("player_results")) body.player_results_enabled = v.player_results_enabled;
   if (has("first_place")) body.first_place = Number(v.first_place) || 1;
   if (has("teams")) body.teams_enabled = v.teams_enabled;
   if (has("end_date")) {

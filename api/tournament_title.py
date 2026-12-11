@@ -62,19 +62,22 @@ async def render_tournament_title(
 async def _current_stage_label(
     session: AsyncSession, tournament: Tournament, round_number: int | None = None
 ) -> str:
-    if round_number == THIRD_PLACE_STAGE:
-        return "игра за 3 место"
-
     if round_number is None:
         matches = await crud.list_playoff_matches(session, tournament.id)
         if not matches:
             return "скоро начнётся"
         round_number = max(m.round_number for m in matches)
 
-    if tournament.bracket_size is None:
+    return bracket_stage_label(tournament.bracket_size, round_number)
+
+
+def bracket_stage_label(bracket_size: int | None, round_number: int) -> str:
+    if round_number == THIRD_PLACE_STAGE:
+        return "игра за 3 место"
+    if bracket_size is None:
         return "скоро начнётся"
 
-    matches_in_round = tournament.bracket_size // (2 ** round_number)
+    matches_in_round = bracket_size // (2 ** round_number)
     if matches_in_round <= 1:
         return "финал"
     if matches_in_round == 2:

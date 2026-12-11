@@ -20,6 +20,7 @@ MODULES = {
     "individual_words": "личные наборы слов",
     "teams": "командный зачёт",
     "first_place": "первое разыгрываемое место (показ мест тай-брейка)",
+    "player_results": "показ результатов участникам",
     # панели и поведение
     "daily_words": "слово дня: сегодня / на завтра / история",
     "marathon_words": "слова марафона",
@@ -38,7 +39,7 @@ MODES = [
         "type": T.standard,
         "label": "Стандартный",
         "summary": "Несколько дней, одно слово в день; места по сумме очков. Можно включить бонусные слова.",
-        "modules": {"duration", "scoring", "bonus", "daily_words", "standings", "tracks_today"},
+        "modules": {"duration", "scoring", "bonus", "daily_words", "standings", "tracks_today", "player_results"},
     },
     {
         "type": T.championship,
@@ -51,7 +52,7 @@ MODES = [
         "type": T.knockout,
         "label": "На вылет",
         "summary": "Сетка на вылет: пары играют одно слово или несколько игр, проигравший выбывает.",
-        "modules": {"scoring", "bracket_size", "third_place", "playoff", "tracks_today"},
+        "modules": {"scoring", "bracket_size", "third_place", "playoff", "tracks_today", "player_results"},
     },
     {
         "type": T.endless,
@@ -63,7 +64,7 @@ MODES = [
         "type": T.tiebreak,
         "label": "Тай-брейк",
         "summary": "Распределение мест за один день раундами по числу попыток; возможен командный.",
-        "modules": {"end_date", "teams", "first_place", "tiebreak_words", "tiebreak_results"},
+        "modules": {"end_date", "teams", "first_place", "tiebreak_words", "tiebreak_results", "player_results"},
     },
     {
         "type": T.marathon,

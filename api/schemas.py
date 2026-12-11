@@ -139,6 +139,7 @@ class TournamentOut(BaseModel):
     paused: bool = False
     archived: bool = False
     notify_admin: bool = False  # присылать админу в Telegram уведомления о завершённых партиях
+    player_results_enabled: bool = False
     first_place: int = 1  # только tiebreak: с какого места разыгрывается диапазон (показ мест)
     note: str | None = None
     third_place_match: bool = False  # опция "игра за 3 место" (сетка плей-офф)
@@ -164,6 +165,7 @@ class TournamentSettingsUpdateRequest(BaseModel):
     note: str | None = None
     start_date: date | None = None  # только пока розыгрыш ещё не стартовал
     notify_admin: bool | None = None
+    player_results_enabled: bool | None = None
     first_place: int | None = None  # только tiebreak
     third_place_match: bool | None = None  # только championship/knockout, сетка от 4 участников
     words_count: int | None = None  # только marathon: число слов (вверх — можно всегда, вниз — пока слова не начаты)
@@ -324,6 +326,33 @@ class MyTournamentOut(BaseModel):
     callsign: str
     status: str
     bonus_available: bool = False  # открыто бонусное слово, которое можно сыграть сегодня
+    player_results_enabled: bool = False
+
+
+class PlayerResultRow(BaseModel):
+    place: str | None
+    name: str
+    result: str | None
+    is_viewer: bool
+
+
+class PlayerResultMatch(BaseModel):
+    stage: str
+    game_number: int | None
+    player_a: str | None
+    player_b: str | None
+    result_a: str | None
+    result_b: str | None
+    winner: str | None
+    is_viewer: bool
+
+
+class PlayerTournamentResults(BaseModel):
+    finished: bool = False
+    result_label: str | None = None
+    name_label: str = "Игрок"
+    rows: list[PlayerResultRow] = []
+    matches: list[PlayerResultMatch] = []
 
 
 class TodayWordStatus(BaseModel):

@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { fetchTheme, themeVars } from "../theme.js";
+import PlayerResults from "./PlayerResults.jsx";
+import "./myTournaments.css";
 
 const STATUS_LABEL = { draft: "не начался", active: "идёт", tiebreak: "тай-брейк", playoff: "плей-офф", finished: "завершён" };
 
@@ -12,10 +14,12 @@ export default function MyTournaments() {
   const [hallAvailable, setHallAvailable] = useState(false);
   const [stats, setStats] = useState(null);
   const [statsExpanded, setStatsExpanded] = useState(false);
+  const [resultsTournament, setResultsTournament] = useState(null);
   const statsContentId = useId();
 
   useEffect(() => {
     setStatsExpanded(false);
+    setResultsTournament(null);
     // личная статистика по всем розыгрышам; блок скрыт, если админ его выключил или игр ещё нет
     fetch(`/api/game/stats?token=${encodeURIComponent(token)}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -50,29 +54,32 @@ export default function MyTournaments() {
       <h2>Мои игры</h2>
       {error && <div style={{ color: "var(--error)" }}>{error}</div>}
       {tournaments && tournaments.length === 0 && <div style={{ opacity: 0.7 }}>Вы пока не подключены ни к одному розыгрышу.</div>}
-      <div style={{ width: 320 }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div className="my-games-content">
+        <div className="my-games-list">
           {tournaments?.map((t) => (
-            <Link
-              key={t.tournament_id}
-              to={`/play/${token}/${t.tournament_id}`}
-              style={cardStyle}
-            >
-              <div style={{ fontWeight: 600 }}>
-                {t.title}
-                {t.bonus_available && (
-                  <span
-                    title="Открыто бонусное слово — его можно сыграть только сегодня"
-                    style={{ marginLeft: 8, fontSize: 12, fontWeight: 600, color: "#e5a94c", border: "1px solid #e5a94c", borderRadius: 4, padding: "1px 6px" }}
-                  >
-                    🎁 бонус
-                  </span>
-                )}
-              </div>
-              <div style={{ fontSize: 13, opacity: 0.7 }}>
-                {STATUS_LABEL[t.status] || t.status} · ваш позывной: {t.callsign}
-              </div>
-            </Link>
+            <div className="my-games-card" key={t.tournament_id}>
+              <Link className="my-games-link" to={`/play/${token}/${t.tournament_id}`}>
+                <div className="my-games-heading">
+                  <span className="my-games-title" title={t.title}>{t.title}</span>
+                  {t.bonus_available && (
+                    <span className="my-games-bonus" title="Открыто бонусное слово — его можно сыграть только сегодня">
+                      🎁 бонус
+                    </span>
+                  )}
+                </div>
+                <div className="my-games-meta" title={t.callsign}>
+                  {STATUS_LABEL[t.status] || t.status} · ваш позывной: {t.callsign}
+                </div>
+              </Link>
+              {t.player_results_enabled && (
+                <button
+                  type="button" className="my-games-results-button" aria-haspopup="dialog"
+                  aria-label={`Результаты: ${t.title}`} onClick={() => setResultsTournament(t)}
+                >
+                  Результаты
+                </button>
+              )}
+            </div>
           ))}
         </div>
         {(stats || hallAvailable) && tournaments?.length > 0 && (
@@ -115,6 +122,9 @@ export default function MyTournaments() {
           </Link>
         )}
       </div>
+      {resultsTournament && (
+        <PlayerResults token={token} tournament={resultsTournament} onClose={() => setResultsTournament(null)} />
+      )}
     </div>
   );
 }
@@ -163,16 +173,6 @@ const pageStyle = {
   alignItems: "center",
   paddingTop: 24,
   gap: 16,
-};
-
-const cardStyle = {
-  display: "block",
-  padding: 12,
-  borderRadius: 8,
-  border: "1px solid var(--border)",
-  background: "var(--bg-secondary)",
-  color: "var(--fg)",
-  textDecoration: "none",
 };
 
 // Зал славы — спокойный баннер: выше карточек розыгрышей, с эмблемой, приглушённые

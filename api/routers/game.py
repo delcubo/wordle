@@ -7,19 +7,21 @@
 import logging
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.database import get_session
 from api.schemas import (
     TodayWordStatus, GuessRequest, GuessResponse, LetterState, MyTournamentOut, BracketTodayStatus, ThemeOut,
-    BonusStateOut, BonusTodayStatus, BonusGuessRequest, PlayerStatsOut,
+    BonusStateOut, BonusTodayStatus, BonusGuessRequest, PlayerStatsOut, PlayerTournamentResults,
 )
 from api.wordle_logic import check_guess, is_solved
 from api.scoring import calculate_points
 from api.dictionary import is_valid_word
 from api.tournament_time import today, day_number_for_date, next_publish_at, effective_status, TOURNAMENT_TZ
 from api.models import TournamentType, TournamentStatus, PlayoffMatchStatus
+from api.modes import has as mode_has
+from api.player_results import build_player_results
 from api.tournament_title import render_tournament_title, THIRD_PLACE_STAGE
 from api import crud, tiebreak, bracket_game, notify, marathon, bonus, player_stats
 from api.report import build_report_text, build_marathon_summary_text
@@ -117,9 +119,28 @@ async def my_tournaments(token: str, session: AsyncSession = Depends(get_session
                 callsign=entry.callsign,
                 status=effective_status(tournament),
                 bonus_available=bonus_fields.get("bonus_open_number") is not None,
+                player_results_enabled=tournament.player_results_enabled and mode_has(tournament.type, "player_results"),
             )
         )
     return result
+
+
+@router.get("/tournaments/{tournament_id}/results", response_model=PlayerTournamentResults)
+async def tournament_results(
+    token: str, tournament_id: int, response: Response, session: AsyncSession = Depends(get_session),
+):
+    user = await _authenticate_user(session, token)
+    tournament = await crud.get_tournament(session, tournament_id)
+    if (
+        tournament is None or tournament.paused or not tournament.player_results_enabled
+        or not mode_has(tournament.type, "player_results")
+    ):
+        raise HTTPException(status_code=404, detail="Результаты недоступны")
+    entry = await crud.get_entry(session, tournament_id, user.id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Результаты недоступны")
+    response.headers["Cache-Control"] = "no-store"
+    return await build_player_results(session, tournament, entry)
 
 
 def _unavailable_info(tournament, day_number: int | None = None) -> dict:

@@ -210,6 +210,11 @@ async def update_tournament_settings(
     if tournament is None:
         raise HTTPException(status_code=404, detail="Розыгрыш не найден")
 
+    if payload.player_results_enabled is not None:
+        if not mode_has(tournament.type, "player_results"):
+            raise HTTPException(status_code=400, detail="Для этого режима результаты игрокам недоступны")
+        tournament.player_results_enabled = payload.player_results_enabled
+
     if payload.title is not None:
         tournament.title = payload.title
 
