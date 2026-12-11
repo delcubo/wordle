@@ -3,7 +3,6 @@ import { useParams, Link } from "react-router-dom";
 import { fetchTheme, themeVars } from "../theme.js";
 
 const STATUS_LABEL = { draft: "не начался", active: "идёт", tiebreak: "тай-брейк", playoff: "плей-офф", finished: "завершён" };
-const TYPE_LABEL = { standard: "Стандартный", knockout: "На вылет", championship: "Чемпионат", endless: "Бессрочная игра", tiebreak: "Тай-брейк" };
 
 export default function MyTournaments() {
   const { token } = useParams();
@@ -71,7 +70,7 @@ export default function MyTournaments() {
                 )}
               </div>
               <div style={{ fontSize: 13, opacity: 0.7 }}>
-                {TYPE_LABEL[t.type] || t.type} · {STATUS_LABEL[t.status] || t.status} · ваш позывной: {t.callsign}
+                {STATUS_LABEL[t.status] || t.status} · ваш позывной: {t.callsign}
               </div>
             </Link>
           ))}
