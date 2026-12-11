@@ -54,10 +54,10 @@ export default function MyTournaments() {
       <h2>Мои игры</h2>
       {error && <div style={{ color: "var(--error)" }}>{error}</div>}
       {tournaments && tournaments.length === 0 && <div style={{ opacity: 0.7 }}>Вы пока не подключены ни к одному розыгрышу.</div>}
-      <div className="my-games-content">
+      <div className="my-games-content" style={theme === "light" ? hallLight : hallDark}>
         <div className="my-games-list">
           {tournaments?.map((t) => (
-            <div className="my-games-card" key={t.tournament_id}>
+            <div className="my-games-card" data-has-results={t.player_results_enabled || undefined} key={t.tournament_id}>
               <Link className="my-games-link" to={`/play/${token}/${t.tournament_id}`}>
                 <div className="my-games-heading">
                   <span className="my-games-title" title={t.title}>{t.title}</span>
@@ -114,7 +114,7 @@ export default function MyTournaments() {
           </div>
         )}
         {hallAvailable && (
-          <Link to={`/play/${token}/hall`} style={{ ...hallStyle, ...(theme === "light" ? hallLight : hallDark), marginTop: stats ? 10 : 0 }}>
+          <Link to={`/play/${token}/hall`} style={{ ...hallStyle, marginTop: stats ? 10 : 0 }}>
             <img src="/hall-emblem.webp" alt="" style={{ ...emblemStyle, boxShadow: `0 0 0 1.5px ${theme === "light" ? "#c9a24c" : "#a98a3f"}` }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 600, fontSize: 15, color: "var(--fg)" }}>Зал славы</div>
@@ -188,7 +188,9 @@ const hallStyle = {
   borderRadius: 10,
   textDecoration: "none",
   boxSizing: "border-box",
+  border: "1px solid var(--hall-border)",
+  background: "var(--hall-surface)",
 };
-const hallLight = { border: "1px solid #bccdb3", background: "#eef3ea" };
-const hallDark = { border: "1px solid #3d4f3f", background: "#192119" };
+const hallLight = { "--hall-border": "#bccdb3", "--hall-surface": "#eef3ea", "--hall-action": "#35552f" };
+const hallDark = { "--hall-border": "#3d4f3f", "--hall-surface": "#192119", "--hall-action": "#b9d1ab" };
 const emblemStyle = { width: 42, height: 42, borderRadius: "50%", objectFit: "cover", flex: "none", background: "#0b0f0c" };

@@ -16,7 +16,6 @@ export const THEMES = {
     keyDefaultFg: "#ffffff",
     error: "#e5484d",
     muted: "#818384",
-    link: "#91c8ff",
   },
   light: {
     bg: "#ffffff",
@@ -31,7 +30,6 @@ export const THEMES = {
     keyDefaultFg: "#1a1a1b",
     error: "#d7263d",
     muted: "#787c7e",
-    link: "#17558f",
   },
 };
 
@@ -63,6 +61,5 @@ export function themeVars(theme) {
     "--key-default-fg": t.keyDefaultFg,
     "--error": t.error,
     "--muted": t.muted,
-    "--link": t.link,
   };
 }
