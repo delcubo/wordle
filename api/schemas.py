@@ -330,6 +330,7 @@ class MyTournamentOut(BaseModel):
     status: str
     bonus_available: bool = False  # открыто бонусное слово, которое можно сыграть сегодня
     player_results_enabled: bool = False
+    base_title: str | None = None
 
 
 class PlayerResultRow(BaseModel):
@@ -353,6 +354,7 @@ class PlayerResultMatch(BaseModel):
 class PlayerTournamentResults(BaseModel):
     finished: bool = False
     as_of_day: int | None = None
+    current_day: int | None = None
     result_label: str | None = None
     name_label: str = "Игрок"
     rows: list[PlayerResultRow] = []

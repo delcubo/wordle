@@ -124,6 +124,7 @@ async def my_tournaments(token: str, session: AsyncSession = Depends(get_session
             MyTournamentOut(
                 tournament_id=tournament.id,
                 title=await render_tournament_title(session, tournament, round_number),
+                base_title=tournament.title,
                 type=tournament.type,
                 callsign=entry.callsign,
                 status=effective_status(tournament),

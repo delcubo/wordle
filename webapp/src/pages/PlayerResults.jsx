@@ -33,6 +33,12 @@ export default function PlayerResults({ token, tournament, onClose }) {
   }, [token, tournament.tournament_id]);
 
   const personalRow = data?.rows.find((row) => row.is_viewer);
+  const isStandard = tournament.type === "standard";
+  const tableCaption = data?.as_of_day > 0
+    ? `Таблица по итогам #д${data.as_of_day}`
+    : data?.as_of_day === 0
+      ? "Таблица по итогам дня"
+      : `${data?.finished ? "Итоговая таблица" : "Текущая таблица"}${data?.current_day ? ` · #д${data.current_day}` : ""}`;
   const personalMatch = data?.matches.slice().reverse().find((match) => match.is_viewer);
   const personalMatchResult = personalMatch
     ? [personalMatch.stage, personalMatch.result_a || personalMatch.result_b
@@ -51,8 +57,11 @@ export default function PlayerResults({ token, tournament, onClose }) {
     >
       <header className="player-results-header">
         <div>
-          <div className="player-results-caption">{data?.finished ? "Итоги розыгрыша" : "Результаты розыгрыша"}</div>
-          <h3 id="player-results-title">{tournament.title}</h3>
+          {!isStandard && (
+            <div className="player-results-caption">{data?.finished ? "Итоги розыгрыша" : "Результаты розыгрыша"}</div>
+          )}
+          <h3 id="player-results-title">{isStandard ? tournament.base_title ?? tournament.title : tournament.title}</h3>
+          {isStandard && data && <div className="player-results-caption">{tableCaption}</div>}
         </div>
         <button type="button" className="my-games-results-button player-results-close" aria-label="Закрыть результаты" onClick={onClose}>×</button>
       </header>
@@ -60,7 +69,6 @@ export default function PlayerResults({ token, tournament, onClose }) {
       {!data && !error && <p role="status">Загружаем результаты…</p>}
       {data && (
         <>
-          {data.as_of_day > 0 && <p className="player-results-caption">По итогам дня #д{data.as_of_day}</p>}
           {personalRow?.place && personalRow.place !== "—" && (
             <p className="player-results-summary">
               {data.name_label === "Команда" ? "Место вашей команды" : "Ваше место"}: {personalRow.place}

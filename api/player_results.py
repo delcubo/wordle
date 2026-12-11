@@ -13,27 +13,33 @@ from api.tournament_title import THIRD_PLACE_STAGE, bracket_stage_label
 async def build_player_results(
     session: AsyncSession, tournament: Tournament, entry: TournamentEntry,
 ) -> PlayerTournamentResults:
+    standard_day = None
     if tournament.type == TournamentType.tiebreak:
         results = await _tiebreak_results(session, tournament, entry)
     elif tournament.type == TournamentType.knockout:
         results = PlayerTournamentResults(matches=await _matches(session, tournament, entry))
     else:
-        as_of_day = None
-        if tournament.player_results_period == "completed_day":
-            current_day = day_number_for_date(tournament.start_date, today())
-            as_of_day = max(0, min(current_day - 1, tournament.duration_days))
+        standard_day = day_number_for_date(tournament.start_date, today())
+        as_of_day = (
+            max(0, min(standard_day - 1, tournament.duration_days))
+            if tournament.player_results_period == "completed_day" else None
+        )
         rows = await compute_standings(session, tournament, max_day=as_of_day) if as_of_day != 0 else []
-        results = PlayerTournamentResults(as_of_day=as_of_day, result_label="Очки", rows=[
-            PlayerResultRow(
-                place=row.place, name=row.callsign,
-                result="Вылетел" if row.eliminated else str(row.total_points),
-                is_viewer=row.participant_id == entry.id,
-            )
-            for row in rows
-        ])
+        results = PlayerTournamentResults(
+            as_of_day=as_of_day,
+            current_day=min(standard_day, tournament.duration_days) if standard_day > 0 else None,
+            result_label="Очки",
+            rows=[
+                PlayerResultRow(
+                    place=row.place, name=row.callsign,
+                    result="Вылетел" if row.eliminated else str(row.total_points),
+                    is_viewer=row.participant_id == entry.id,
+                )
+                for row in rows
+            ],
+        )
     results.finished = effective_status(tournament) == TournamentStatus.finished or (
-        tournament.type == TournamentType.standard and tournament.duration_days is not None
-        and day_number_for_date(tournament.start_date, today()) > tournament.duration_days
+        standard_day is not None and standard_day > tournament.duration_days
     )
     return results
 
