@@ -135,6 +135,10 @@ export default function PlayerGame() {
       setGameOver(true);
       let red = false;
       if (data.is_marathon && data.marathon_done) {
+        setWordLength(lengthFromStatus(data));
+        setRows(buildRows(data.previous_guesses, data.previous_results));
+        setLetterStates(buildLetterStates(data.previous_guesses, data.previous_results));
+        setActiveRowIndex(-1);
         setMessage("Вы прошли все слова!");
         setModal({
           title: data.tournament_title,

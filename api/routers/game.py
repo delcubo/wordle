@@ -351,17 +351,20 @@ async def _marathon_status(session: AsyncSession, tournament, entry) -> TodayWor
     )
     if tournament.paused:
         return TodayWordStatus(has_word_today=False, already_played=False, word_length=base_length(tournament), **base)
-    if not marathon.is_open(tournament):
+    is_open = marathon.is_open(tournament)
+    if not is_open and not marathon.has_ended(tournament):
         return TodayWordStatus(
             has_word_today=False, already_played=False, word_length=base_length(tournament),
             **base, **_unavailable_info(tournament),
         )
 
-    progress = await marathon.get_progress(session, tournament, entry.id)
-    if progress.done:
+    progress = await marathon.get_progress(session, tournament, entry.id, create_missing=is_open)
+    if progress.done and progress.finished and progress.total == tournament.words_count:
+        last_word, last_attempt = progress.finished[-1]
         return TodayWordStatus(
             has_word_today=False, already_played=False, marathon_done=True, word_index=progress.total,
-            word_length=base_length(tournament),
+            word_length=len(last_word.word), previous_guesses=last_attempt.guesses,
+            previous_results=[check_guess(guess, last_word.word) for guess in last_attempt.guesses],
             words_total=progress.total, marathon_total_attempts=progress.total_attempts,
             report_text=_marathon_final_text(
                 tournament, entry, progress, await teams.team_name_for_entry(session, tournament, entry)
@@ -369,6 +372,11 @@ async def _marathon_status(session: AsyncSession, tournament, entry) -> TodayWor
         )
 
     daily_word = progress.current
+    if not is_open or daily_word is None:
+        return TodayWordStatus(
+            has_word_today=False, already_played=False, word_length=base_length(tournament),
+            **base, **_unavailable_info(tournament),
+        )
     attempt = progress.attempts.get(daily_word.day_number)
     common = dict(
         has_word_today=True, already_played=False, day_number=daily_word.day_number,

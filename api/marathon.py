@@ -143,8 +143,17 @@ class Progress:
         return sum(counted_attempts(a) for _, a in self.finished)
 
 
-async def get_progress(session: AsyncSession, tournament: Tournament, entry_id: int) -> Progress:
-    words = await ensure_words(session, tournament, entry_id)
+async def get_progress(
+    session: AsyncSession, tournament: Tournament, entry_id: int, *, create_missing: bool = True,
+) -> Progress:
+    if create_missing:
+        words = await ensure_words(session, tournament, entry_id)
+    else:
+        scope = entry_id if tournament.individual_words else None
+        words = [
+            word for word in await crud.list_marathon_words(session, tournament.id, scope)
+            if word.day_number <= (tournament.words_count or 0)
+        ]
     by_word = {}
     for dw in words:
         attempt = await crud.get_attempt(session, entry_id, dw.id)
