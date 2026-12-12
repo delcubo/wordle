@@ -55,7 +55,7 @@ export default function MyTournaments() {
       <h2>Мои игры</h2>
       {error && <div style={{ color: "var(--error)" }}>{error}</div>}
       {tournaments && tournaments.length === 0 && <div style={{ opacity: 0.7 }}>Вы пока не подключены ни к одному розыгрышу.</div>}
-      <div className="my-games-content" style={theme === "light" ? hallLight : hallDark}>
+      <div className="my-games-content" style={theme === "light" ? cardsLight : cardsDark}>
         <div className="my-games-list">
           {tournaments?.map((t) => (
             <div className="my-games-card" data-has-results={t.player_results_enabled || undefined} key={t.tournament_id}>
@@ -191,6 +191,12 @@ const hallStyle = {
   border: "1px solid var(--hall-border)",
   background: "var(--hall-surface)",
 };
-const hallLight = { "--hall-border": "#bccdb3", "--hall-surface": "#eef3ea", "--hall-action": "#35552f" };
-const hallDark = { "--hall-border": "#3d4f3f", "--hall-surface": "#192119", "--hall-action": "#b9d1ab" };
+const cardsLight = {
+  "--hall-border": "#bccdb3", "--hall-surface": "#eef3ea",
+  "--results-border": "#d1d5db", "--results-surface": "#e8e8e8", "--results-text": "#404040",
+};
+const cardsDark = {
+  "--hall-border": "#3d4f3f", "--hall-surface": "#192119",
+  "--results-border": "#3d4f3f", "--results-surface": "#192119", "--results-text": "#b9d1ab",
+};
 const emblemStyle = { width: 42, height: 42, borderRadius: "50%", objectFit: "cover", flex: "none", background: "#0b0f0c" };

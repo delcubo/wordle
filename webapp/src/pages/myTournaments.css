@@ -88,10 +88,10 @@
   min-height: 44px;
   padding: 0;
   border: 0;
-  border-top: 1px solid var(--hall-border);
+  border-top: 1px solid var(--results-border);
   border-radius: 0 0 7px 7px;
-  background: var(--hall-surface);
-  color: var(--hall-action);
+  background: var(--results-surface);
+  color: var(--results-text);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
