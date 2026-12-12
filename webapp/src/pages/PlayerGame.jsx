@@ -139,14 +139,15 @@ export default function PlayerGame() {
         setRows(buildRows(data.previous_guesses, data.previous_results));
         setLetterStates(buildLetterStates(data.previous_guesses, data.previous_results));
         setActiveRowIndex(-1);
-        setMessage("Вы прошли все слова!");
+        const multipleWords = data.words_total > 1;
+        setMessage(multipleWords ? "Вы прошли все слова!" : "");
         setModal({
           title: data.tournament_title,
           callsign: data.callsign,
           hashtag: data.hashtag,
           attemptsText: `Всего попыток: ${data.marathon_total_attempts}`,
           grid: [],
-          message: `Все слова пройдены (${data.words_total} из ${data.words_total}).`,
+          message: multipleWords ? `Все слова пройдены (${data.words_total} из ${data.words_total}).` : undefined,
           reportText: data.report_text,
         });
         setIsError(false);
@@ -636,11 +637,12 @@ export default function PlayerGame() {
             grid: roundGrid,
             answerWord: data.answer_word,
             attemptsText: last ? `Всего попыток: ${data.marathon_total_attempts}` : undefined,
-            message: last ? "Все слова пройдены!" : `Слово ${data.word_index} из ${data.words_total} пройдено.`,
+            message: data.words_total === 1 ? undefined
+              : last ? "Все слова пройдены!" : `Слово ${data.word_index} из ${data.words_total} пройдено.`,
             reportText: data.report_text,
             nextButton: last ? null : { label: "Следующее слово →", onClick: handleNextWord },
           });
-          setMessage(last ? "Вы прошли все слова!" : "Слово пройдено.");
+          setMessage(data.words_total === 1 ? "" : last ? "Вы прошли все слова!" : "Слово пройдено.");
           setPendingNext(!last);
         }, flipMs);
         return;

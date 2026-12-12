@@ -308,6 +308,17 @@ def _marathon_final_text(tournament, entry, progress, team_name: str | None = No
     )
 
 
+def _marathon_player_report(tournament, entry, progress, team_name: str | None) -> str:
+    if progress.total != 1:
+        return _marathon_final_text(tournament, entry, progress, team_name)
+    daily_word, attempt = progress.finished[0]
+    return build_report_text(
+        kind="marathon", attempts_used=attempt.attempts_used, solved=attempt.solved,
+        grid=[check_guess(guess, daily_word.word) for guess in attempt.guesses],
+        callsign=entry.callsign, hashtag=tournament.hashtag, base_title=tournament.title, team_name=team_name,
+    )
+
+
 async def _notify_marathon_finished(session: AsyncSession, tournament, entry, text: str) -> None:
     """Админу — одно сообщение, когда игрок прошёл ВСЕ слова марафона."""
     if not tournament.notify_admin or not notify.is_configured():
@@ -326,8 +337,9 @@ async def _marathon_after_word(session: AsyncSession, tournament, entry, daily_w
     progress = await marathon.get_progress(session, tournament, entry.id)
     team_name = await teams.team_name_for_entry(session, tournament, entry)
     if progress.done:
-        text = _marathon_final_text(tournament, entry, progress, team_name)
-        await _notify_marathon_finished(session, tournament, entry, text)
+        summary = _marathon_final_text(tournament, entry, progress, team_name)
+        text = _marathon_player_report(tournament, entry, progress, team_name) if progress.total == 1 else summary
+        await _notify_marathon_finished(session, tournament, entry, summary)
     else:
         text = build_report_text(
             kind="marathon", attempts_used=attempt.attempts_used, solved=attempt.solved,
@@ -366,7 +378,7 @@ async def _marathon_status(session: AsyncSession, tournament, entry) -> TodayWor
             word_length=len(last_word.word), previous_guesses=last_attempt.guesses,
             previous_results=[check_guess(guess, last_word.word) for guess in last_attempt.guesses],
             words_total=progress.total, marathon_total_attempts=progress.total_attempts,
-            report_text=_marathon_final_text(
+            report_text=_marathon_player_report(
                 tournament, entry, progress, await teams.team_name_for_entry(session, tournament, entry)
             ), **base,
         )
