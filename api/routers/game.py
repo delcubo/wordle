@@ -376,6 +376,7 @@ async def _marathon_status(session: AsyncSession, tournament, entry) -> TodayWor
         return TodayWordStatus(
             has_word_today=False, already_played=False, marathon_done=True, word_index=progress.total,
             attempts_used=last_attempt.attempts_used, solved=last_attempt.solved,
+            answer_word=last_word.word if progress.total == 1 and not last_attempt.solved else None,
             word_length=len(last_word.word), previous_guesses=last_attempt.guesses,
             previous_results=[check_guess(guess, last_word.word) for guess in last_attempt.guesses],
             words_total=progress.total, marathon_total_attempts=progress.total_attempts,

@@ -148,7 +148,8 @@ export default function PlayerGame() {
           attemptsUsed: data.attempts_used,
           solved: data.solved,
           attemptsText: multipleWords ? `Всего попыток: ${data.marathon_total_attempts}` : undefined,
-          grid: [],
+          grid: multipleWords ? [] : data.previous_results ?? [],
+          answerWord: multipleWords ? undefined : data.answer_word,
           message: multipleWords ? `Все слова пройдены (${data.words_total} из ${data.words_total}).` : undefined,
           reportText: data.report_text,
         });
