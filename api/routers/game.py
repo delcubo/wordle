@@ -337,9 +337,8 @@ async def _marathon_after_word(session: AsyncSession, tournament, entry, daily_w
     progress = await marathon.get_progress(session, tournament, entry.id)
     team_name = await teams.team_name_for_entry(session, tournament, entry)
     if progress.done:
-        summary = _marathon_final_text(tournament, entry, progress, team_name)
-        text = _marathon_player_report(tournament, entry, progress, team_name) if progress.total == 1 else summary
-        await _notify_marathon_finished(session, tournament, entry, summary)
+        text = _marathon_player_report(tournament, entry, progress, team_name)
+        await _notify_marathon_finished(session, tournament, entry, text)
     else:
         text = build_report_text(
             kind="marathon", attempts_used=attempt.attempts_used, solved=attempt.solved,
