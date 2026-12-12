@@ -12,7 +12,7 @@ from datetime import timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api import bonus, crud, marathon
+from api import bonus, crud, marathon, teams
 from api.modes import has as mode_has
 from api.models import Tournament, TournamentStatus, TournamentType
 from api.tournament_time import today, day_number_for_date, effective_status
@@ -44,6 +44,17 @@ def _duration(attempt) -> int | None:
     return max(0, int((attempt.finished_at - attempt.started_at).total_seconds()))
 
 
+def _word_result(e, word, attempt, past: bool = False) -> dict:
+    done = _finished(attempt)
+    return {
+        "callsign": e.callsign, "done": done,
+        "text": _attempt_text(attempt) if done else ("не доиграл" if past else "играет"),
+        "at": _iso_utc(attempt.finished_at if done else attempt.started_at),
+        "duration": _duration(attempt), "entry_id": e.id, "word_id": word.id,
+        "rank": (attempt.attempts_used if attempt.solved else MAX_ATTEMPTS + 1) if done else UNFINISHED_RANK,
+    }
+
+
 async def _word_results(session: AsyncSession, entries: list, word, past: bool = False) -> list[dict]:
     """Результаты участников по одному общему слову дня. В прошедший день не закончивший
     уже не «играет», а «не доиграл»."""
@@ -52,14 +63,7 @@ async def _word_results(session: AsyncSession, entries: list, word, past: bool =
         attempt = await crud.get_attempt(session, e.id, word.id)
         if attempt is None or not (attempt.guesses or attempt.attempts_used):
             continue
-        done = _finished(attempt)
-        results.append({
-            "callsign": e.callsign, "done": done,
-            "text": _attempt_text(attempt) if done else ("не доиграл" if past else "играет"),
-            "at": _iso_utc(attempt.finished_at if done else attempt.started_at),
-            "duration": _duration(attempt), "entry_id": e.id, "word_id": word.id,
-            "rank": (attempt.attempts_used if attempt.solved else MAX_ATTEMPTS + 1) if done else UNFINISHED_RANK,
-        })
+        results.append(_word_result(e, word, attempt, past))
     return results
 
 
@@ -190,6 +194,26 @@ async def _bracket_results(session: AsyncSession, tournament: Tournament, entrie
     return results, round_label or "сегодня игр нет", playing
 
 
+async def _single_marathon_results(session: AsyncSession, tournament: Tournament, entries: list) -> list[dict]:
+    """Детали для окна «Все результаты» по общему или личному слову."""
+    words = {w.entry_id: w for w in await crud.list_daily_words(session, tournament.id) if w.day_number == 1}
+    attempts = {(a.entry_id, a.daily_word_id): a for a in await crud.list_attempts_for_tournament(session, tournament.id)}
+    names = {t.id: t.name for t in await teams.list_teams(session, tournament.id)} if tournament.teams_enabled else {}
+    results = []
+    for entry in entries:
+        word = words.get(entry.id if tournament.individual_words else None)
+        if word is None:
+            continue
+        attempt = attempts.get((entry.id, word.id))
+        if attempt is None or not (attempt.guesses or attempt.attempts_used):
+            continue
+        row = _word_result(entry, word, attempt)
+        if entry.team_id in names:
+            row["team_name"] = names[entry.team_id]
+        results.append(row)
+    return results
+
+
 async def _marathon_results(session: AsyncSession, tournament: Tournament) -> tuple[list[dict], set[int]]:
     """Результаты марафона по таблице розыгрыша (в неё входят и отключённые игроки с набранными результатами).
     Возвращает (результаты, id участий в таблице). rank — место в таблице у прошедших все слова."""
@@ -298,6 +322,8 @@ async def build_today(session: AsyncSession) -> list[dict]:
             # в таблице марафона есть и отключённые игроки с результатами — считаем и их, иначе «18 из 6»
             playing = len([e for e in all_entries if not e.hidden_from_standings and (e.active or e.id in listed)])
             summary = _marathon_summary(results)
+            if t.words_count == 1 and listed:
+                results = await _single_marathon_results(session, t, [e for e in all_entries if e.id in listed])
         elif t.type == TournamentType.knockout or status == TournamentStatus.playoff:
             results, label, playing = await _bracket_results(session, t, entries)
             if t.type == TournamentType.championship:

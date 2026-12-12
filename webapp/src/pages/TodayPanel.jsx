@@ -154,6 +154,11 @@ function ResultsDialog({ title, results, onClose, isMobile }) {
                     🔍 проверка
                   </button>
                 )}
+                {r.team_name && (
+                  <span style={{ display: "block", fontSize: 12, opacity: 0.75, marginTop: 2 }}>
+                    Команда «{r.team_name}»
+                  </span>
+                )}
               </span>
               <span style={{ display: "flex", gap: 10, flexShrink: 0, textAlign: "right" }}>
                 <span style={{ color: r.done ? "#7dc778" : "#d9c36a", ...(hasDuration ? { minWidth: 40 } : {}) }}>{r.text}</span>
