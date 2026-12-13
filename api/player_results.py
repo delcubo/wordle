@@ -5,9 +5,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api import bracket_game, crud, tiebreak
 from api.models import PlayoffGame, Tournament, TournamentEntry, TournamentStatus, TournamentType
 from api.schemas import PlayerResultMatch, PlayerResultRow, PlayerTournamentResults
+from api.scoring import StandingsRow
 from api.standings_view import compute_standings
 from api.tournament_time import day_number_for_date, effective_status, today
 from api.tournament_title import THIRD_PLACE_STAGE, bracket_stage_label
+
+
+def _ranked_by_skips(rows: list[StandingsRow]) -> bool:
+    skips_by_score: dict[int, int] = {}
+    for row in rows:
+        if row.eliminated:
+            continue
+        if skips_by_score.setdefault(row.total_points, row.skipped_days) != row.skipped_days:
+            return True
+    return False
 
 
 async def build_player_results(
@@ -27,6 +38,7 @@ async def build_player_results(
         rows = await compute_standings(session, tournament, max_day=as_of_day) if as_of_day != 0 else []
         results = PlayerTournamentResults(
             as_of_day=as_of_day,
+            ranked_by_skips=tournament.type == TournamentType.standard and _ranked_by_skips(rows),
             current_day=min(standard_day, tournament.duration_days) if standard_day > 0 else None,
             result_label="Очки",
             rows=[

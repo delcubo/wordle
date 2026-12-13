@@ -356,6 +356,7 @@ class PlayerResultMatch(BaseModel):
 
 
 class PlayerTournamentResults(BaseModel):
+    ranked_by_skips: bool = False
     finished: bool = False
     as_of_day: int | None = None
     current_day: int | None = None

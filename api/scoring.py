@@ -45,6 +45,7 @@ class StandingsRow:
     # Вылетел (см. TournamentEntry.eliminated): строка стоит на своём месте по очкам, но без номера места
     # (place == ELIMINATED_PLACE), и места остальных её «перепрыгивают».
     eliminated: bool = False
+    skipped_days: int = 0
 
 
 # Метка места у вылетевшего. Нарочно не дефис: код тай-брейков узнаёт ничьи по «-» в place («2-3»).
@@ -114,6 +115,7 @@ def build_standings(
             daily_list.append(result if result is not None else ParticipantDayResult(pid, p["callsign"], played=False, points=None))
         return StandingsRow(
             participant_id=pid, callsign=p["callsign"], total_points=totals[pid], place=place, daily=daily_list,
+            skipped_days=skips[pid],
             tie_resolved=tie_resolved, bonus=list((bonus_cells or {}).get(pid, [])), eliminated=eliminated,
         )
 

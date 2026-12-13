@@ -88,6 +88,12 @@ export default function PlayerResults({ token, tournament, onClose }) {
               </tbody>
             </table>
           )}
+          {isStandard && data.ranked_by_skips && (
+            <div className="player-results-note" role="note">
+              <span aria-hidden="true">ⓘ</span>
+              При равенстве очков выше располагается игрок, пропустивший меньше дней.
+            </div>
+          )}
           {data.matches.length > 0 && (
             <ul className="player-results-matches">
               {data.matches.map((match, index) => (

@@ -193,6 +193,23 @@
   font-weight: 600;
 }
 
+.player-results-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 7%, var(--bg));
+  color: color-mix(in srgb, var(--fg) 85%, var(--bg));
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.player-results-note span {
+  font-size: 18px;
+}
+
 .player-results-matches {
   margin: 10px 0 0;
   padding: 0;
