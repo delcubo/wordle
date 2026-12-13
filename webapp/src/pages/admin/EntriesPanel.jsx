@@ -73,7 +73,9 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [transferTo, setTransferTo] = useState("");
   const [transferring, setTransferring] = useState(false);
-  const [transferMsg, setTransferMsg] = useState(null);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const busy = transferring || disconnecting;
+  const [bulkMsg, setBulkMsg] = useState(null);
   const [copiedEntryId, setCopiedEntryId] = useState(null);
   const [editingCallsignId, setEditingCallsignId] = useState(null);
   const [callsignForm, setCallsignForm] = useState("");
@@ -81,13 +83,16 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
   async function refresh() {
     const id = tournament.id;
     const data = await api(`/api/admin/tournaments/${id}/entries`);
-    if (tournamentIdRef.current === id) setEntries(data);
+    if (tournamentIdRef.current !== id) return;
+    setEntries(data);
+    setSelectedIds((prev) => new Set(data.filter((e) => e.active && prev.has(e.id)).map((e) => e.id)));
   }
 
   useEffect(() => {
     refresh();
     setSelectedIds(new Set());
-    setTransferMsg(null);
+    setBulkMsg(null);
+    setTransferTo("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tournament.id]);
 
@@ -171,6 +176,30 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
     });
   }
 
+  async function handleDisconnectSelected() {
+    const id = tournament.id;
+    if (!await askConfirm(`Отключить выбранных игроков (${selectedIds.size}) от «${tournament.title}»? Набранная статистика останется в таблице.`)) return;
+    setDisconnecting(true);
+    setBulkMsg(null);
+    setError("");
+    try {
+      const res = await api(`/api/admin/tournaments/${id}/entries/disconnect-selected`, {
+        method: "POST",
+        body: JSON.stringify({ entry_ids: Array.from(selectedIds) }),
+      });
+      if (tournamentIdRef.current !== id) return;
+      setBulkMsg(`Отключено: ${res.disconnected} из ${selectedIds.size}.`);
+      setSelectedIds(new Set());
+      setTransferTo("");
+      onEntriesChanged?.();
+      await refresh();
+    } catch (e) {
+      if (tournamentIdRef.current === id) setError(e.message);
+    } finally {
+      setDisconnecting(false);
+    }
+  }
+
   async function handleTransfer() {
     const target = transferTargets.find((t) => t.id === Number(transferTo));
     if (!target) return;
@@ -178,7 +207,7 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
       return;
     }
     setTransferring(true);
-    setTransferMsg(null);
+    setBulkMsg(null);
     try {
       const res = await api(`/api/admin/tournaments/${tournament.id}/entries/transfer`, {
         method: "POST",
@@ -186,7 +215,7 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
       });
       const failed = res.results.filter((r) => !r.ok);
       const okCount = res.results.length - failed.length;
-      setTransferMsg(
+      setBulkMsg(
         failed.length === 0
           ? `Перенесено: ${okCount} из ${res.results.length}.`
           : `Перенесено: ${okCount} из ${res.results.length}. Не удалось: ${failed.map((f) => `«${f.callsign || "?"}» (${f.message})`).join(", ")}`
@@ -348,9 +377,9 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
       <div key={e.id} style={{ background: "#242426", borderRadius: 10, padding: 12, marginBottom: 8, opacity: e.active ? 1 : 0.5 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-            {e.active && transferTargets.length > 0 && (
+            {e.active && (
               <input
-                type="checkbox"
+                type="checkbox" disabled={busy}
                 checked={selectedIds.has(e.id)}
                 onChange={() => toggleSelect(e.id)}
                 style={{ marginTop: 3 }}
@@ -538,10 +567,10 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
         <button type="submit" style={buttonStyle}>Подключить</button>
       </form>
       {error && <div style={{ color: "#e5484d", marginBottom: 8 }}>{error}</div>}
-      {transferMsg && (
+      {bulkMsg && (
         <div style={{ fontSize: 13, marginBottom: 8, background: "#242426", borderRadius: 6, padding: "6px 10px" }}>
-          {transferMsg}
-          <button onClick={() => setTransferMsg(null)} style={{ ...ghostButtonStyle, fontSize: 11, marginLeft: 8, padding: "1px 6px" }}>×</button>
+          {bulkMsg}
+          <button onClick={() => setBulkMsg(null)} style={{ ...ghostButtonStyle, fontSize: 11, marginLeft: 8, padding: "1px 6px" }}>×</button>
         </div>
       )}
 
@@ -553,19 +582,32 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
         style={{ marginBottom: 8 }}
       />
 
-      {selectedIds.size > 0 && transferTargets.length > 0 && (
+      {isMobile && selectableVisible.length > 0 && (
+        <label style={{ display: "flex", gap: 8, padding: "8px 0", fontSize: 13 }}>
+          <input type="checkbox" disabled={busy} checked={allVisibleSelected} onChange={toggleSelectAllVisible} />
+          Выбрать всех в списке ({selectableVisible.length})
+        </label>
+      )}
+      {selectedIds.size > 0 && (
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8, background: "#242426", borderRadius: 6, padding: 8 }}>
           <span style={{ fontSize: 13 }}>Выбрано: {selectedIds.size}</span>
-          <select value={transferTo} onChange={(e) => setTransferTo(e.target.value)} style={{ ...inputStyle, fontSize: 13 }}>
-            <option value="" disabled>Перебросить в...</option>
-            {transferTargets.map((t) => (
-              <option key={t.id} value={t.id}>{t.title}</option>
-            ))}
-          </select>
-          <button onClick={handleTransfer} disabled={!transferTo || transferring} style={{ ...buttonStyle, fontSize: 12, opacity: !transferTo || transferring ? 0.6 : 1 }}>
-            {transferring ? "Переброс..." : "Перебросить"}
+          {transferTargets.length > 0 && (
+            <>
+              <select disabled={busy} value={transferTo} onChange={(e) => setTransferTo(e.target.value)} style={{ ...inputStyle, fontSize: 13 }}>
+                <option value="" disabled>Перебросить в...</option>
+                {transferTargets.map((t) => (
+                  <option key={t.id} value={t.id}>{t.title}</option>
+                ))}
+              </select>
+              <button onClick={handleTransfer} disabled={!transferTo || busy} style={{ ...buttonStyle, fontSize: 12, opacity: !transferTo || busy ? 0.6 : 1 }}>
+                {transferring ? "Переброс..." : "Перебросить"}
+              </button>
+            </>
+          )}
+          <button disabled={busy} onClick={handleDisconnectSelected} style={{ ...ghostButtonStyle, fontSize: 12, color: "#ff9999" }}>
+            {disconnecting ? "Отключение..." : "Отключить выбранных"}
           </button>
-          <button onClick={() => setSelectedIds(new Set())} style={{ ...ghostButtonStyle, fontSize: 12 }}>
+          <button disabled={busy} onClick={() => setSelectedIds(new Set())} style={{ ...ghostButtonStyle, fontSize: 12 }}>
             Отменить выбор
           </button>
         </div>
@@ -578,13 +620,11 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr style={{ textAlign: "left", opacity: 0.7, fontSize: 13 }}>
-                {transferTargets.length > 0 && (
-                  <th style={thStyle}>
-                    {selectableVisible.length > 0 && (
-                      <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAllVisible} />
-                    )}
-                  </th>
-                )}
+                <th style={thStyle}>
+                  {selectableVisible.length > 0 && (
+                    <input type="checkbox" disabled={busy} checked={allVisibleSelected} onChange={toggleSelectAllVisible} />
+                  )}
+                </th>
                 <th style={thStyle}>Позывной</th>
                 <th style={thStyle}>Игрок</th>
                 <th style={thStyle}>Статус</th>
@@ -597,13 +637,11 @@ export function EntriesPanel({ tournament, users, allTournaments, onEntriesChang
                 const isEditingCallsign = editingCallsignId === e.id;
                 return (
                   <tr key={e.id} style={{ borderTop: "1px solid #2a2a2c", opacity: e.active ? 1 : 0.5 }}>
-                    {transferTargets.length > 0 && (
-                      <td style={tdStyle}>
-                        {e.active && (
-                          <input type="checkbox" checked={selectedIds.has(e.id)} onChange={() => toggleSelect(e.id)} />
-                        )}
-                      </td>
-                    )}
+                    <td style={tdStyle}>
+                      {e.active && (
+                        <input type="checkbox" disabled={busy} checked={selectedIds.has(e.id)} onChange={() => toggleSelect(e.id)} />
+                      )}
+                    </td>
                     <td style={tdStyle}>
                       {isEditingCallsign ? (
                         <div style={{ display: "flex", gap: 4 }}>

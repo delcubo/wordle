@@ -10,6 +10,7 @@ from api.database import get_session
 from api.models import TournamentEntry, TournamentType, User
 from api.modes import has as mode_has
 from api.schemas import (
+    EntriesDisconnectRequest,
     EntriesTransferRequest,
     EntriesTransferResponse,
     EntryActiveRequest,
@@ -108,8 +109,18 @@ async def disconnect_all_entries(
     tournament = await crud.get_tournament(session, tournament_id)
     if tournament is None:
         raise HTTPException(status_code=404, detail="Розыгрыш не найден")
-    await crud.disconnect_all_entries(session, tournament_id)
+    await crud.disconnect_entries(session, tournament_id)
     return await crud.list_entries(session, tournament_id)
+
+@router.post("/tournaments/{tournament_id}/entries/disconnect-selected")
+async def disconnect_selected_entries(
+    tournament_id: int, payload: EntriesDisconnectRequest,
+    session: AsyncSession = Depends(get_session), _: None = Depends(require_admin),
+):
+    if await crud.get_tournament(session, tournament_id) is None:
+        raise HTTPException(status_code=404, detail="Розыгрыш не найден")
+    count = await crud.disconnect_entries(session, tournament_id, payload.entry_ids)
+    return {"disconnected": count}
 
 @router.post("/tournaments/{tournament_id}/entries/add-all", response_model=list[EntryOut])
 async def add_all_entries(

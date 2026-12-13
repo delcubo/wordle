@@ -219,13 +219,13 @@ async def get_entry_including_inactive(session: AsyncSession, tournament_id: int
     return result.scalar_one_or_none()
 
 
-async def disconnect_all_entries(session: AsyncSession, tournament_id: int) -> int:
-    """Отключить одной кнопкой сразу всех активных участников розыгрыша (без
+async def disconnect_entries(session: AsyncSession, tournament_id: int, entry_ids: set[int] | None = None) -> int:
+    """Отключить выбранных участников или всех при entry_ids=None (без
     удаления записей и статистики — как обычное отключение по одному, см.
     set_entry_active). Возвращает число реально отключённых участий."""
     count = 0
     for entry in await list_entries(session, tournament_id):
-        if entry.active:
+        if entry.active and (entry_ids is None or entry.id in entry_ids):
             entry.active = False
             session.add(entry)
             count += 1

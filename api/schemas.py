@@ -1,6 +1,6 @@
 from datetime import date
 from typing import Literal
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class AdminLoginRequest(BaseModel):
@@ -242,6 +242,10 @@ class EntryHiddenRequest(BaseModel):
 
 
 # ---------- Переброс игроков между розыгрышами ----------
+
+class EntriesDisconnectRequest(BaseModel):
+    entry_ids: set[int] = Field(min_length=1)
+
 
 class EntriesTransferRequest(BaseModel):
     entry_ids: list[int]
