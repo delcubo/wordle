@@ -538,6 +538,7 @@ class TieResolutionsRequest(BaseModel):
 
 
 class StandingsResponse(BaseModel):
+    ranked_by_skips: bool = False
     rows: list[StandingsRowOut]
     total_days: int
     current_day: int

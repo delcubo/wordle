@@ -52,6 +52,16 @@ class StandingsRow:
 ELIMINATED_PLACE = "—"
 
 
+def ranked_by_skips(rows: list[StandingsRow]) -> bool:
+    skips_by_score: dict[int, int] = {}
+    for row in rows:
+        if row.eliminated:
+            continue
+        if skips_by_score.setdefault(row.total_points, row.skipped_days) != row.skipped_days:
+            return True
+    return False
+
+
 def build_standings(
     participants: list[dict],       # [{"id":..,"callsign":..}]
     daily_results: dict[int, dict[int, ParticipantDayResult]],

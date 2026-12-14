@@ -22,7 +22,7 @@ from api.schemas import (
     TieGroupsResponse,
     TieResolutionsRequest,
 )
-from api.scoring import calculate_points
+from api.scoring import calculate_points, ranked_by_skips
 from api.standings_view import compute_standings
 from api.tournament_time import day_number_for_date, today
 
@@ -75,6 +75,7 @@ async def get_standings(
 
     rows = await compute_standings(session, tournament, max_day=max_day)
     return StandingsResponse(
+        ranked_by_skips=tournament.type == TournamentType.standard and ranked_by_skips(rows),
         rows=[
             StandingsRowOut(
                 participant_id=r.participant_id,

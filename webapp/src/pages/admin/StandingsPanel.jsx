@@ -81,6 +81,7 @@ export function StandingsPanel({ tournament }) {
     const footnotes = [];
     if (bonusCount > 0) footnotes.push("Бонусные слова (Б) выделены цветом");
     if (hasTieResolved()) footnotes.push(TIE_FOOTNOTE);
+    if (standings.ranked_by_skips) footnotes.push("При равенстве очков выше располагается игрок, пропустивший меньше дней.");
     const footnoteHeight = footnotes.length ? 8 + footnotes.length * 18 : 0;
     mctx.font = "12px system-ui, sans-serif";
     const footnoteWidth = footnotes.length ? Math.max(...footnotes.map((f) => mctx.measureText(f).width)) : 0;
