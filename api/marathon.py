@@ -176,7 +176,7 @@ async def word_started(session: AsyncSession, daily_word_id: int) -> bool:
 
 
 async def compute_standings(
-    session: AsyncSession, tournament: Tournament, apply_tie_resolutions: bool = True
+    session: AsyncSession, tournament: Tournament, apply_tie_resolutions: bool = True, *, generate_missing: bool = True
 ) -> dict:
     """Сводная таблица для админки: по строке на игрока, ячейка на каждое слово.
 
@@ -185,7 +185,9 @@ async def compute_standings(
     группы в точности совпадает с сохранённым (устаревший порядок игнорируется).
     apply_tie_resolutions=False нужен, чтобы увидеть сами ничьи при их разборе."""
     individual = bool(tournament.individual_words)
-    shared_words = [] if individual else await ensure_words(session, tournament)
+    shared_words = []
+    if generate_missing and not individual:
+        shared_words = await ensure_words(session, tournament)
     all_words = await crud.list_daily_words(session, tournament.id)
     words_by_entry: dict[int | None, list[DailyWord]] = {}
     for dw in all_words:
@@ -194,6 +196,8 @@ async def compute_standings(
     for lst in words_by_entry.values():
         lst.sort(key=lambda d: d.day_number)
 
+    if not generate_missing and not individual:
+        shared_words = words_by_entry.get(None, [])
     entries = [e for e in await crud.list_entries(session, tournament.id) if not e.hidden_from_standings]
     attempts = await crud.list_attempts_for_tournament(session, tournament.id)
     by_entry: dict[int, dict[int, Attempt]] = {}

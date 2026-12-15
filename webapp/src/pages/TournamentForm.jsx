@@ -40,7 +40,7 @@ const END_DATE_LABEL = {
 };
 const BRACKET_HINT = {
   championship: "Сколько лучших выходят в плей-офф (степень двойки).",
-  knockout: "Общий размер сетки (степень двойки).",
+  knockout: "Степень двойки. Для 24 участников укажите 32. При автопосеве размер уточняется по числу игроков.",
 };
 
 // ctx = { mode: "create" | "edit", type, tournament, values, todayIso, has }

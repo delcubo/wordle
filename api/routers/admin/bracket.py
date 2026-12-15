@@ -1,9 +1,11 @@
 """Админка: сетка плей-офф (часть api/routers/admin, см. __init__.py)."""
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 
-from api import bracket, bracket_game, crud
+from api import bracket, bracket_game, crud, seeding
 from api.admin_auth import require_admin
 from api.database import get_session
 from api.dictionary import canonical_word, SUPPORTED_LENGTHS, validate_manual_word
@@ -18,6 +20,47 @@ from api.schemas import (
 )
 
 router = APIRouter()
+
+
+class SeedingRequest(BaseModel):
+    source_id: int | None = None
+    version: str
+    entry_ids: list[int]
+    accept_ties: bool = False
+
+
+@router.get("/bracket/sources")
+async def sources(session: AsyncSession = Depends(get_session), _: None = Depends(require_admin)):
+    return [dict(id=t.id, title=t.title, type=t.type, date=t.start_date)
+            for t in await crud.list_tournaments(session) if seeding.eligible(t)]
+
+
+@router.get("/tournaments/{tournament_id}/bracket/seeding")
+async def preview_seeding(tournament_id: int, source_id: int | None = None,
+                          session: AsyncSession = Depends(get_session), _: None = Depends(require_admin)):
+    try:
+        target = await crud.get_tournament(session, tournament_id)
+        data, _entries = await seeding.candidates(session, target, source_id)
+        return data
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.post("/tournaments/{tournament_id}/bracket/seeding")
+async def approve_seeding(tournament_id: int, payload: SeedingRequest,
+                          session: AsyncSession = Depends(get_session), _: None = Depends(require_admin)):
+    try:
+        # CRUD сетки делает промежуточные commit. Внешняя транзакция объединяет
+        # подключение игроков, создание пар и автопроходы в одну операцию.
+        async with AsyncSession(bind=await session.connection(), expire_on_commit=False,
+                                join_transaction_mode="rollback_only") as inner:
+            await seeding.apply(inner, tournament_id, payload)
+        await session.commit()
+        return {"ok": True}
+    except (ValueError, IntegrityError) as exc:
+        await session.rollback()
+        detail = str(exc) if isinstance(exc, ValueError) else "Состав изменился. Обновите сетку."
+        raise HTTPException(409, detail) from exc
 
 
 def _bracket_response(rows: list[dict]) -> list[PlayoffMatchOut]:

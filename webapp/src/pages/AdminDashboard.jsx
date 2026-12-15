@@ -269,7 +269,7 @@ export default function AdminDashboard() {
                 {sub === "bracket" && (
                   <>
                     {has(selected.type, "tiebreak_phase") && <TiebreakPanel tournament={selected} onTournamentChanged={refreshTournaments} />}
-                    <BracketPanel tournament={selected} onTournamentChanged={refreshTournaments} />
+                    <BracketPanel key={selected.id} tournament={selected} onTournamentChanged={refreshTournaments} />
                   </>
                 )}
 

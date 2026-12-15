@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { api, buttonStyle, ghostButtonStyle, inputStyle, panelStyle, tdStyle, useLatest } from "../adminShared.jsx";
+import SeedingPanel from "./SeedingPanel.jsx";
 import WordActions from "../WordActions.jsx";
 import { LengthPlanGrid, PlayoffGamesPlan, saveWordPlanPart } from "./wordPlans.jsx";
 import { MATCH_STATUS_LABEL, formatMatchResults } from "./bracketFormat.jsx";
@@ -216,7 +217,8 @@ export function BracketPanel({ tournament, onTournamentChanged }) {
         <button onClick={handleGenerate} style={buttonStyle}>Сгенерировать сетку по итогам</button>
       )}
 
-      {!bracketExists && tournament.type === "knockout" && (
+      {matches?.length === 0 && tournament.type === "knockout" && (
+        <SeedingPanel tournament={tournament} onCreated={async () => { await refresh(); await onTournamentChanged?.(); }}>
         <form onSubmit={handleSubmitRound1} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <p style={{ opacity: 0.6, fontSize: 12, marginTop: -4 }}>
             «— пусто —» с обеих сторон — пара без игроков (если не набралось 2^N участников);
@@ -237,6 +239,7 @@ export function BracketPanel({ tournament, onTournamentChanged }) {
           ))}
           <button type="submit" style={buttonStyle}>Сохранить раунд 1</button>
         </form>
+        </SeedingPanel>
       )}
 
       {bracketExists && (
