@@ -83,6 +83,40 @@ function Distribution({ summary }) {
   );
 }
 
+const guessClock = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: "Europe/Moscow", hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
+
+function GuessHistory({ history }) {
+  if (!history?.length) {
+    return <div style={{ padding: "6px 12px 12px", opacity: 0.7 }}>Попытки не сохранены.</div>;
+  }
+  const cell = { padding: "4px 0", borderTop: "1px solid #39393c" };
+  return (
+    <div style={{ background: "#262628", border: "1px solid #414145", borderRadius: 8, padding: "6px 12px", margin: "2px 0 10px" }}>
+      <table aria-label="История попыток" style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: 13 }}>
+        <thead style={{ color: "#b2b2b7", fontSize: 12 }}>
+          <tr><th>Попытка</th><th>Слово</th><th style={{ textAlign: "right" }}>Время (МСК)</th></tr>
+        </thead>
+        <tbody>
+          {history.map((g, index) => (
+            <Fragment key={index}>
+              {g.label && g.number === 1 && <tr><th colSpan={3} style={{ ...cell, color: "#bbb" }}>{g.label}</th></tr>}
+              <tr>
+                <td style={cell}>{g.number}</td>
+                <td style={{ ...cell, textTransform: "uppercase", color: g.correct ? "#7dc778" : "inherit" }}>{g.word}</td>
+                <td style={{ ...cell, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+                  {g.at ? guessClock.format(new Date(g.at)) : "—"}
+                </td>
+              </tr>
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 // Полный список результатов: поиск по позывному и сортировка; на телефоне — на весь экран.
 function ResultsDialog({ title, results, onClose, isMobile }) {
   const [query, setQuery] = useState("");
@@ -142,30 +176,38 @@ function ResultsDialog({ title, results, onClose, isMobile }) {
         <div style={{ overflowY: "auto", minHeight: 0 }}>
           {rows.length === 0 && <div style={{ opacity: 0.7, padding: "8px 0" }}>Никого не найдено.</div>}
           {rows.map((r) => (
-            <div key={r.callsign} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "6px 0", borderTop: "1px solid #2a2a2c", fontSize: 14 }}>
-              <span style={{ overflowWrap: "anywhere" }}>
-                {r.callsign}
-                {r.text === "1/6" && r.entry_id && (
-                  <button
-                    onClick={() => setChecking({ entryId: r.entry_id, wordId: r.word_id })}
-                    title="С первой попытки — проверить, насколько это объяснимо"
-                    style={{ ...ghostButtonStyle, marginLeft: 8, padding: "0 8px", fontSize: 12 }}
-                  >
-                    🔍 проверка
-                  </button>
-                )}
-                {r.team_name && (
-                  <span style={{ display: "block", fontSize: 12, opacity: 0.75, marginTop: 2 }}>
-                    Команда «{r.team_name}»
+            <details key={r.entry_id ?? r.callsign} style={{ borderTop: "1px solid #2a2a2c", fontSize: 14 }}>
+              <summary style={{ cursor: "pointer", padding: "7px 0" }}>
+                <span style={{ display: "inline-flex", verticalAlign: "middle", width: "calc(100% - 22px)", justifyContent: "space-between", gap: 6 }}>
+                  <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                    {r.callsign}
+                    {r.text === "1/6" && r.entry_id && (
+                      <button
+                        onClick={(event) => {
+                          event.preventDefault();
+                          setChecking({ entryId: r.entry_id, wordId: r.word_id });
+                        }}
+                        title="С первой попытки — проверить, насколько это объяснимо"
+                        style={{ ...ghostButtonStyle, marginLeft: 8, padding: "0 8px", fontSize: 12 }}
+                      >
+                        🔍 проверка
+                      </button>
+                    )}
+                    {r.team_name && (
+                      <span style={{ display: "block", fontSize: 12, opacity: 0.75, marginTop: 2 }}>
+                        Команда «{r.team_name}»
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-              <span style={{ display: "flex", gap: 10, flexShrink: 0, textAlign: "right" }}>
-                <span style={{ color: r.done ? "#7dc778" : "#d9c36a", ...(hasDuration ? { minWidth: 40 } : {}) }}>{r.text}</span>
-                <span style={{ opacity: 0.55, minWidth: 48 }}>{clock(r)}</span>
-                {hasDuration && <span style={{ opacity: 0.8, minWidth: 56 }}>{formatDuration(r.duration)}</span>}
-              </span>
-            </div>
+                  <span style={{ display: "flex", gap: 10, flexShrink: 0, textAlign: "right" }}>
+                    <span style={{ color: r.done ? "#7dc778" : "#d9c36a", ...(hasDuration ? { minWidth: 40 } : {}) }}>{r.text}</span>
+                    <span style={{ opacity: 0.55, minWidth: 48 }}>{clock(r)}</span>
+                    {hasDuration && <span style={{ opacity: 0.8, minWidth: 56 }}>{formatDuration(r.duration)}</span>}
+                  </span>
+                </span>
+              </summary>
+              <GuessHistory history={r.history} />
+            </details>
           ))}
         </div>
       </div>
@@ -288,7 +330,7 @@ function Card({ card: todayCard, onOpen, onWordChange, isMobile }) {
               </div>
             )
           )}
-          {card.results.length > 0 && (card.summary || card.results.length > RESULTS_SHOWN) && (
+          {card.results.length > 0 && (
             <button onClick={() => setShowDialog(true)} style={{ ...ghostButtonStyle, ...touch(isMobile), marginTop: 8, fontSize: 12 }}>
               Все результаты ({card.results.length}) →
             </button>

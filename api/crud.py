@@ -3,7 +3,7 @@
 напрямую — так вся логика живёт в одном месте.
 """
 import secrets
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
@@ -781,6 +781,12 @@ async def compute_played_streak(session: AsyncSession, tournament_id: int, entry
     return streak
 
 
+def _append_guess_time(times: list | None, previous_count: int, now: datetime) -> list:
+    # Дополняем пропусками, если партия началась до появления отметок времени.
+    previous = (times or [])[:previous_count]
+    return previous + [None] * (previous_count - len(previous)) + [now.isoformat(timespec="seconds") + "Z"]
+
+
 async def save_guess(
     session: AsyncSession,
     attempt: Attempt,
@@ -789,12 +795,13 @@ async def save_guess(
     finished: bool,
     points: int | None,
 ) -> Attempt:
+    now = datetime.utcnow()
+    attempt.guess_times = _append_guess_time(attempt.guess_times, len(attempt.guesses), now)
     attempt.guesses = [*attempt.guesses, guess]
     attempt.attempts_used = len(attempt.guesses)
     attempt.solved = solved
     if finished:
-        from datetime import datetime
-        attempt.finished_at = datetime.utcnow()
+        attempt.finished_at = now
         attempt.points = points or 0
     session.add(attempt)
     await session.commit()
@@ -1437,11 +1444,12 @@ async def save_playoff_guess(
     finished: bool,
 ) -> PlayoffGame:
     """side — 'a' или 'b', какая сторона пары делает ход."""
-    from datetime import datetime
     guesses_field = f"entry_{side}_guesses"
+    times_field = f"entry_{side}_guess_times"
     guesses = [*getattr(game, guesses_field), guess]
     setattr(game, guesses_field, guesses)
     now = datetime.utcnow()
+    setattr(game, times_field, _append_guess_time(getattr(game, times_field), len(guesses) - 1, now))
     if getattr(game, f"entry_{side}_started_at") is None:
         setattr(game, f"entry_{side}_started_at", now)
     if finished:

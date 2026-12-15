@@ -44,6 +44,28 @@ def _duration(attempt) -> int | None:
     return max(0, int((attempt.finished_at - attempt.started_at).total_seconds()))
 
 
+def _guess_history(guesses, times, started, finished, solved, label=None) -> list[dict]:
+    """Старые игры: известны только начало и фактический финиш."""
+    history = []
+    for i, guess in enumerate(guesses):
+        last = i == len(guesses) - 1
+        at = times[i] if times and i < len(times) else None
+        if not at and last and finished:
+            at = _iso_utc(finished)
+        if not at and i == 0:
+            at = _iso_utc(started)
+        history.append({"number": i + 1, "word": guess, "at": at, "correct": last and bool(solved), "label": label})
+    return history
+
+
+def _attempt_history(attempt, label=None) -> list[dict]:
+    manual = attempt.admin_note is not None
+    return _guess_history(
+        attempt.guesses, attempt.guess_times, attempt.started_at,
+        None if manual else attempt.finished_at, attempt.solved and not manual, label,
+    )
+
+
 def _word_result(e, word, attempt, past: bool = False) -> dict:
     done = _finished(attempt)
     return {
@@ -51,6 +73,7 @@ def _word_result(e, word, attempt, past: bool = False) -> dict:
         "text": _attempt_text(attempt) if done else ("не доиграл" if past else "играет"),
         "at": _iso_utc(attempt.finished_at if done else attempt.started_at),
         "duration": _duration(attempt), "entry_id": e.id, "word_id": word.id,
+        "history": _attempt_history(attempt),
         "rank": (attempt.attempts_used if attempt.solved else MAX_ATTEMPTS + 1) if done else UNFINISHED_RANK,
     }
 
@@ -171,7 +194,13 @@ async def _bracket_results(session: AsyncSession, tournament: Tournament, entrie
                 continue
             playing += 1
             parts, done_all, started = [], True, False
+            history = []
             for g in games:
+                history.extend(_guess_history(
+                    getattr(g, f"entry_{side}_guesses"), getattr(g, f"entry_{side}_guess_times"),
+                    getattr(g, f"entry_{side}_started_at"), getattr(g, f"entry_{side}_finished_at"),
+                    getattr(g, f"entry_{side}_solved"), f"Игра {g.game_number}" if len(games) > 1 else None,
+                ))
                 used = getattr(g, f"entry_{side}_attempts_used")
                 if getattr(g, f"entry_{side}_technical_loss"):
                     parts.append("пропуск")
@@ -189,6 +218,7 @@ async def _bracket_results(session: AsyncSession, tournament: Tournament, entrie
                 text = "играет" if not parts else f"{text} · играет"
             results.append({
                 "callsign": by_id[entry_id].callsign, "done": done_all, "text": text,
+                "history": history,
                 "at": _iso_utc(getattr(games[-1], f"entry_{side}_finished_at") if done_all else getattr(games[-1], f"entry_{side}_started_at")),
             })
     return results, round_label or "сегодня игр нет", playing
@@ -219,12 +249,22 @@ async def _marathon_results(session: AsyncSession, tournament: Tournament) -> tu
     Возвращает (результаты, id участий в таблице). rank — место в таблице у прошедших все слова."""
     standings = await marathon.compute_standings(session, tournament)
     count = standings["words_count"]
+    histories = {}
+    if count > 1 and standings["rows"]:
+        words = {w.id: w for w in await crud.list_daily_words(session, tournament.id) if w.day_number <= count}
+        attempts = [a for a in await crud.list_attempts_for_tournament(session, tournament.id)
+                    if a.daily_word_id in words]
+        for attempt in sorted(attempts, key=lambda a: words[a.daily_word_id].day_number):
+            word = words[attempt.daily_word_id]
+            if word.entry_id == (attempt.entry_id if tournament.individual_words else None):
+                histories.setdefault(attempt.entry_id, []).extend(_attempt_history(attempt, f"Слово {word.day_number}"))
     results, listed = [], set()
     for pos, row in enumerate(standings["rows"]):
         done = row["finished_all"]
         listed.add(row["entry_id"])
         results.append({
             "callsign": row["callsign"], "done": done, "at": None,
+            "history": histories.get(row["entry_id"], []),
             "text": f"{row['words_done']}/{count} слов · {row['total_attempts']} поп." if not done else f"все слова · {row['score']} оч.",
             "rank": pos if done else UNFINISHED_RANK - row["words_done"],
         })
@@ -252,6 +292,7 @@ async def _tiebreak_results(session: AsyncSession, tournament: Tournament, entri
                 "text": _attempt_text(attempt) if done else "играет",
                 "at": _iso_utc(attempt.finished_at if done else attempt.started_at),
                 "duration": _duration(attempt), "entry_id": p.entry_id, "word_id": p.daily_word_id or r.daily_word_id,
+                "history": _attempt_history(attempt),
             })
     return results, (f"раунд {current}" if current else "нет активных раундов"), playing
 

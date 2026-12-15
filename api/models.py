@@ -270,6 +270,8 @@ class Attempt(Base):
     daily_word_id: Mapped[int] = mapped_column(ForeignKey("daily_words.id"))
 
     guesses: Mapped[list] = mapped_column(JSON, default=list)
+    # ISO 8601 UTC по индексам guesses. У старых игр отметок может не быть.
+    guess_times: Mapped[list | None] = mapped_column(JSON, nullable=True)
     attempts_used: Mapped[int] = mapped_column(Integer)
     solved: Mapped[bool] = mapped_column(Boolean)
     points: Mapped[int] = mapped_column(Integer)
@@ -367,11 +369,13 @@ class PlayoffGame(Base):
     is_sudden_death: Mapped[bool] = mapped_column(Boolean, default=False)
 
     entry_a_guesses: Mapped[list] = mapped_column(JSON, default=list)
+    entry_a_guess_times: Mapped[list | None] = mapped_column(JSON, nullable=True)
     entry_a_attempts_used: Mapped[int | None] = mapped_column(Integer, nullable=True)
     entry_a_solved: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     entry_a_technical_loss: Mapped[bool] = mapped_column(Boolean, default=False)
 
     entry_b_guesses: Mapped[list] = mapped_column(JSON, default=list)
+    entry_b_guess_times: Mapped[list | None] = mapped_column(JSON, nullable=True)
     entry_b_attempts_used: Mapped[int | None] = mapped_column(Integer, nullable=True)
     entry_b_solved: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     entry_b_technical_loss: Mapped[bool] = mapped_column(Boolean, default=False)
