@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 from pydantic import BaseModel, Field
 
@@ -892,6 +892,7 @@ class TiebreakTeamResultsOut(BaseModel):
 
 class BonusStateOut(BaseModel):
     number: int
+    result_until: datetime | None = None  # до полуночи в день сыгранного бонуса
     opening_day: int  # день, в который бонус открывается (и единственный, когда его можно играть)
     block_start: int  # первый день блока
     state: str  # played | open | pending | upcoming | lost | expired

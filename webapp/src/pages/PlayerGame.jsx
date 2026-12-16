@@ -298,8 +298,12 @@ export default function PlayerGame() {
 
   async function startBonus(number) {
     setModal(null);
-    const data = await fetchBonusStatus(number);
-    if (data) applyBonusStatus(data);
+    try {
+      const data = await fetchBonusStatus(number);
+      if (data) applyBonusStatus(data);
+    } catch {
+      showTransientError("Не удалось загрузить бонусное слово. Попробуйте ещё раз.");
+    }
   }
 
   async function backToDay() {
@@ -693,7 +697,7 @@ export default function PlayerGame() {
           </button>
         </div>
       )}
-      {bonusNumber == null && bonusInfo && <BonusProgress list={bonusInfo.list} />}
+      {bonusNumber == null && bonusInfo && <BonusProgress list={bonusInfo.list} theme={theme} onResult={startBonus} />}
       {bonusNumber == null && bonusInfo && bonusInfo.openNumber != null && (
         <div
           style={{
@@ -802,7 +806,34 @@ const BONUS_CHIP = {
   expired: { icon: "✖", title: "Бонус можно было сыграть только в день открытия" },
 };
 
-function BonusProgress({ list }) {
+function BonusProgress({ list, theme, onResult }) {
+  const played = list.find(b => b.state === "played" && b.result_until);
+  const until = played ? Date.parse(played.result_until) : 0;
+  const [expired, setExpired] = useState(null);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (!until) return;
+    const check = () => { if (Date.now() >= until) setExpired(until); };
+    const timer = setTimeout(check, Math.max(0, until - Date.now()));
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [until]);
+
+  async function openResult() {
+    if (Date.now() >= until) {
+      setExpired(until);
+      return;
+    }
+    setLoading(true);
+    try {
+      await onResult(played.number);
+    } finally {
+      setLoading(false);
+    }
+  }
   return (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", marginBottom: 8, fontSize: 12, opacity: 0.85 }}>
       <span style={{ opacity: 0.7 }}>Бонусы:</span>
@@ -811,7 +842,17 @@ function BonusProgress({ list }) {
         const detail = b.state === "played" ? ` +${b.points ?? 0}` : b.state === "upcoming" || b.state === "pending" ? ` день ${b.opening_day}` : "";
         return (
           <span key={b.number} title={`${chip.title} (день ${b.opening_day})`} style={{ whiteSpace: "nowrap" }}>
-            {chip.icon} Б{b.number}{detail}
+            {chip.icon} {b === played && expired !== until && Date.now() < until ? (
+              <button type="button" disabled={loading} onClick={openResult}
+                title={`Открыть результат бонусного слова №${b.number}`}
+                style={{
+                  font: "inherit", fontWeight: 600, color: theme === "light" ? "#185584" : "#91caff",
+                  background: "transparent", border: 0, padding: "6px 3px", margin: "-6px -3px",
+                  textDecoration: "underline", textUnderlineOffset: 3, cursor: loading ? "wait" : "pointer",
+                }}>
+                Б{b.number}{detail}
+              </button>
+            ) : `Б${b.number}${detail}`}
           </span>
         );
       })}

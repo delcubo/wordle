@@ -5,7 +5,7 @@
 статуса дополнительно указывается tournament_id.
 """
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -673,11 +673,15 @@ async def _bonus_fields(session: AsyncSession, tournament, entry) -> dict:
     if tournament.type not in (TournamentType.standard, TournamentType.championship) or not bonus.active_for_players(tournament):
         return {}
     states = (await bonus.compute_states(session, tournament, [entry])).get(entry.id, [])
+    current_date = today()
+    day = day_number_for_date(tournament.start_date, current_date)
+    midnight = datetime.combine(current_date + timedelta(days=1), datetime.min.time(), tzinfo=TOURNAMENT_TZ)
     return dict(
         bonus=[
             BonusStateOut(
                 number=s["number"], opening_day=s["opening_day"], block_start=s["block_start"], state=s["state"],
                 length=s["length"], points=s["points"], attempts_used=s["attempts_used"],
+                result_until=midnight if s["state"] == "played" and s["opening_day"] == day else None,
             )
             for s in states
         ],
