@@ -118,7 +118,10 @@ function GuessHistory({ history }) {
 }
 
 // Полный список результатов: поиск по позывному и сортировка; на телефоне — на весь экран.
-function ResultsDialog({ title, results, onClose, isMobile }) {
+function ResultsDialog({ title, results: daily, bonus, startOnBonus, onClose, isMobile }) {
+  const [selectedBonus, setSelectedBonus] = useState(startOnBonus);
+  const showingBonus = Boolean(bonus && selectedBonus);
+  const results = showingBonus ? bonus.results : daily;
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("rank");
   const [checking, setChecking] = useState(null);   // {entryId, wordId} — открыто окно «Проверка»
@@ -129,7 +132,7 @@ function ResultsDialog({ title, results, onClose, isMobile }) {
   }, [onClose, checking]);
 
   const hasDuration = results.some((r) => r.duration != null);
-  const sorts = Object.entries(SORTS).filter(([k]) => k !== "duration" || hasDuration);
+  const sorts = Object.entries(SORTS).filter(([k]) => k !== "duration" || hasDuration || bonus);
   const q = query.trim().toLowerCase();
   const rows = results.filter((r) => !q || r.callsign.toLowerCase().includes(q));
   if (sort === "time") rows.sort((a, b) => (b.at || "").localeCompare(a.at || "") || a.callsign.localeCompare(b.callsign));
@@ -154,6 +157,31 @@ function ResultsDialog({ title, results, onClose, isMobile }) {
           <div style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{title} · {results.length}</div>
           <button onClick={onClose} style={{ ...ghostButtonStyle, ...touch(isMobile) }}>Закрыть</button>
         </div>
+        {bonus && (
+          <div role="group" aria-label="Выбор слова" style={{ display: "flex", padding: 3, gap: 4, marginBottom: 10, background: "#131315", border: "1px solid #38383c", borderRadius: 9 }}>
+            {[false, true].map(isBonus => {
+              const active = showingBonus === isBonus;
+              return (
+                <button key={String(isBonus)} aria-pressed={active} onClick={() => setSelectedBonus(isBonus)}
+                  style={{ ...ghostButtonStyle, ...touch(isMobile), flex: 1, padding: "7px 3px", fontSize: 13,
+                    fontWeight: active ? 600 : 400, color: active ? (isBonus ? "#ffdb91" : "#fff") : "#aaa",
+                    border: "1px solid " + (active && isBonus ? "#7c6334" : "transparent"),
+                    background: active ? (isBonus ? "#3f3522" : "#363639") : "transparent" }}>
+                  {isBonus ? `🎁 Бонус №${bonus.bonus} (${bonus.results.length})` : `Слово дня (${daily.length})`}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {showingBonus && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", marginBottom: 12, fontSize: 13, color: "#ccc" }}>
+            <span>Доступ получили <b>{bonus.unlocked}</b></span>
+            <span>Угадали <b style={{ color: "#7dc778" }}>{bonus.solved}</b></span>
+            <span>Не угадали <b style={{ color: "#f37c78" }}>{bonus.done - bonus.solved}</b></span>
+            <span>Играют <b style={{ color: "#e2bb4d" }}>{bonus.in_progress}</b></span>
+            <span>Не начали <b>{bonus.unlocked - results.length}</b></span>
+          </div>
+        )}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
           <input
             value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск по позывному" autoFocus={!isMobile}
@@ -173,8 +201,10 @@ function ResultsDialog({ title, results, onClose, isMobile }) {
             <span style={{ minWidth: 56, textAlign: "right" }} title="От первой попытки до конца игры">длительность</span>
           </div>
         )}
-        <div style={{ overflowY: "auto", minHeight: 0 }}>
-          {rows.length === 0 && <div style={{ opacity: 0.7, padding: "8px 0" }}>Никого не найдено.</div>}
+        <div key={showingBonus ? "bonus" : "daily"} style={{ overflowY: "auto", minHeight: 0 }}>
+          {rows.length === 0 && <div style={{ opacity: 0.7, padding: "8px 0" }}>
+            {showingBonus && !results.length ? "Бонусное слово ещё никто не начал." : "Никого не найдено."}
+          </div>}
           {rows.map((r) => (
             <details key={r.entry_id ?? r.callsign} style={{ borderTop: "1px solid #2a2a2c", fontSize: 14 }}>
               <summary style={{ cursor: "pointer", padding: "7px 0" }}>
@@ -252,11 +282,14 @@ function DayPicker({ today, bonuses, value, onChange, isMobile }) {
 
 function Card({ card: todayCard, onOpen, onWordChange, isMobile }) {
   const { label } = useModes();
-  const [showDialog, setShowDialog] = useState(false);
+  const [dialog, setDialog] = useState(null);
   const [view, setView] = useState(null);         // null — сегодняшняя карточка; «d5» — день 5; «b2» — бонус 2
   const [past, setPast] = useState(null);         // результаты за выбранный день / бонус
   const [pastError, setPastError] = useState("");
   const bonuses = todayCard.bonuses || [];
+  const bonus = todayCard.today_bonus;
+  const currentBonusView = bonus && view === `b${bonus.bonus}`;
+  const withBonus = bonus && (view === null || currentBonusView);
 
   useEffect(() => {
     if (view === null) { setPast(null); setPastError(""); return; }
@@ -330,18 +363,30 @@ function Card({ card: todayCard, onOpen, onWordChange, isMobile }) {
               </div>
             )
           )}
-          {card.results.length > 0 && (
-            <button onClick={() => setShowDialog(true)} style={{ ...ghostButtonStyle, ...touch(isMobile), marginTop: 8, fontSize: 12 }}>
+          {bonus && view === null && (
+            <button onClick={() => setDialog("bonus")} style={{ ...ghostButtonStyle, ...touch(isMobile),
+              display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", gap: 8,
+              marginTop: 12, padding: "10px 12px", background: "#302a1e", border: "1px solid #554832",
+              color: "#f4d18c", fontSize: 13, textAlign: "left" }}>
+              <span>🎁 <b>Бонус №{bonus.bonus}</b> · сыграли <b>{bonus.done} из {bonus.unlocked}</b>
+                {bonus.in_progress > 0 && ` · ${bonus.in_progress === 1 ? "играет" : "играют"} ${bonus.in_progress}`}
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+          )}
+          {(card.results.length > 0 || withBonus) && (
+            <button onClick={() => setDialog(currentBonusView ? "bonus" : "daily")} style={{ ...ghostButtonStyle, ...touch(isMobile), marginTop: 8, fontSize: 12 }}>
               Все результаты ({card.results.length}) →
             </button>
           )}
         </div>
       )}
 
-      {showDialog && (
+      {dialog && (
         <ResultsDialog
-          title={viewingPast ? `${card.title} · ${card.bonus ? `бонус ${card.bonus}` : `день ${card.day}`}` : card.title}
-          results={card.results} onClose={() => setShowDialog(false)} isMobile={isMobile}
+          title={viewingPast && !withBonus ? `${card.title} · ${card.bonus ? `бонус ${card.bonus}` : `день ${card.day}`}` : card.title}
+          bonus={withBonus ? bonus : null} startOnBonus={dialog === "bonus"}
+          results={withBonus ? todayCard.results : card.results} onClose={() => setDialog(null)} isMobile={isMobile}
         />
       )}
 

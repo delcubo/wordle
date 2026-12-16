@@ -10,11 +10,12 @@
 """
 from datetime import timezone
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import bonus, crud, marathon, teams
 from api.modes import has as mode_has
-from api.models import Tournament, TournamentStatus, TournamentType
+from api.models import Attempt, Tournament, TournamentStatus, TournamentType
 from api.tournament_time import today, day_number_for_date, effective_status
 
 MAX_ATTEMPTS = 6
@@ -81,9 +82,11 @@ def _word_result(e, word, attempt, past: bool = False) -> dict:
 async def _word_results(session: AsyncSession, entries: list, word, past: bool = False) -> list[dict]:
     """Результаты участников по одному общему слову дня. В прошедший день не закончивший
     уже не «играет», а «не доиграл»."""
+    attempts = await session.scalars(select(Attempt).where(Attempt.daily_word_id == word.id))
+    by_entry = {a.entry_id: a for a in attempts}
     results = []
     for e in entries:
-        attempt = await crud.get_attempt(session, e.id, word.id)
+        attempt = by_entry.get(e.id)
         if attempt is None or not (attempt.guesses or attempt.attempts_used):
             continue
         results.append(_word_result(e, word, attempt, past))
@@ -160,10 +163,12 @@ async def build_bonus(session: AsyncSession, tournament: Tournament, number: int
     past = opening < current or (tournament.duration_days is not None and current > tournament.duration_days)
     entries = await crud.list_entries(session, tournament.id)
     results = await _word_results(session, entries, word, past=past) if word is not None else []
-    played = {r["callsign"] for r in results}
+    played = {r["entry_id"] for r in results}
     states = await bonus.compute_states(session, tournament, entries)
-    base = [e for e in entries if e.active or e.callsign in played]
-    eligible = [e for e in base if e.callsign in played or states[e.id][number - 1]["state"] != "lost"]
+    base = [e for e in entries if e.active or e.id in played]
+    eligible = [e for e in base if e.id in played or states[e.id][number - 1]["state"] != "lost"]
+    # У pending ещё нет доступа: сначала нужно завершить слово дня.
+    unlocked = sum(e.id in played or states[e.id][number - 1]["state"] != "pending" for e in eligible)
     skipped = len(eligible) - len(results)
     summary = _attempts_summary(results, past=past)
     if skipped > 0:
@@ -174,6 +179,7 @@ async def build_bonus(session: AsyncSession, tournament: Tournament, number: int
         "day": opening, "bonus": number, "past": past, "calendar_date": word.calendar_date.isoformat() if word else None,
         "word": word.word if word else None,
         "players_total": len(eligible), "done": done, "in_progress": len(results) - done, "not_played": max(skipped, 0),
+        "unlocked": unlocked, "solved": sum(r["done"] and r["rank"] <= MAX_ATTEMPTS for r in results),
         "not_eligible": len(base) - len(eligible), "results": results, "summary": summary,
     }
 
@@ -353,6 +359,7 @@ async def build_today(session: AsyncSession) -> list[dict]:
         summary = None
         day = None  # номер сегодняшнего дня у режимов с общим словом дня
         bonuses: list[dict] = []  # уже открывавшиеся бонусные слова
+        today_bonus = None
         label, playing = "", len(entries)
         if status == TournamentStatus.draft:
             label = f"старт {t.start_date.strftime('%d.%m')}"
@@ -378,6 +385,9 @@ async def build_today(session: AsyncSession) -> list[dict]:
             summary = _attempts_summary(results)
             if day is not None:
                 bonuses = _opened_bonuses(t, day)
+                if t.type == TournamentType.standard and bonuses and bonuses[-1]["opening_day"] == day:
+                    data = await build_bonus(session, t, bonuses[-1]["number"])
+                    today_bonus = {k: data[k] for k in ("bonus", "unlocked", "done", "solved", "in_progress", "results")}
 
         done = sum(1 for r in results if r["done"])
         results.sort(key=lambda r: (not r["done"], r.get("rank", 0), r["at"] or "~", r["callsign"].lower()))
@@ -389,6 +399,7 @@ async def build_today(session: AsyncSession) -> list[dict]:
         cards.append({
             "id": t.id, "title": t.title, "type": t.type.value, "status": status.value, "paused": bool(t.paused),
             "label": label, "day": day, "bonuses": bonuses, "players_total": playing, "done": done, "in_progress": len(results) - done,
+            "today_bonus": today_bonus,
             "results": results, "summary": summary, "next_word": await _upcoming_word(session, t), "attention": attention,
         })
     return cards
