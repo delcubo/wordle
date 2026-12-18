@@ -87,6 +87,8 @@ const guessClock = new Intl.DateTimeFormat("ru-RU", {
   timeZone: "Europe/Moscow", hour: "2-digit", minute: "2-digit", second: "2-digit",
 });
 
+const LETTER_COLORS = { correct: "#7dc778", present: "#f3ce51", absent: "#fff" };
+
 function GuessHistory({ history }) {
   if (!history?.length) {
     return <div style={{ padding: "6px 12px 12px", opacity: 0.7 }}>Попытки не сохранены.</div>;
@@ -104,7 +106,11 @@ function GuessHistory({ history }) {
               {g.label && g.number === 1 && <tr><th colSpan={3} style={{ ...cell, color: "#bbb" }}>{g.label}</th></tr>}
               <tr>
                 <td style={cell}>{g.number}</td>
-                <td style={{ ...cell, textTransform: "uppercase", color: g.correct ? "#7dc778" : "inherit" }}>{g.word}</td>
+                <td style={{ ...cell, textTransform: "uppercase", fontWeight: 600, letterSpacing: "0.04em" }}>
+                  {Array.from(g.word).map((letter, i) => (
+                    <span key={i} style={{ color: LETTER_COLORS[g.letters?.[i]] ?? (g.correct ? LETTER_COLORS.correct : "#fff") }}>{letter}</span>
+                  ))}
+                </td>
                 <td style={{ ...cell, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                   {g.at ? guessClock.format(new Date(g.at)) : "—"}
                 </td>

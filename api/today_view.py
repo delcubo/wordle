@@ -15,7 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import bonus, crud, marathon, teams
 from api.modes import has as mode_has
-from api.models import Attempt, Tournament, TournamentStatus, TournamentType
+from api.models import Attempt, DailyWord, Tournament, TournamentStatus, TournamentType
+from api.wordle_logic import check_guess
 from api.tournament_time import today, day_number_for_date, effective_status
 
 MAX_ATTEMPTS = 6
@@ -45,7 +46,7 @@ def _duration(attempt) -> int | None:
     return max(0, int((attempt.finished_at - attempt.started_at).total_seconds()))
 
 
-def _guess_history(guesses, times, started, finished, solved, label=None) -> list[dict]:
+def _guess_history(guesses, times, started, finished, solved, answer, label=None) -> list[dict]:
     """Старые игры: известны только начало и фактический финиш."""
     history = []
     for i, guess in enumerate(guesses):
@@ -55,15 +56,17 @@ def _guess_history(guesses, times, started, finished, solved, label=None) -> lis
             at = _iso_utc(finished)
         if not at and i == 0:
             at = _iso_utc(started)
-        history.append({"number": i + 1, "word": guess, "at": at, "correct": last and bool(solved), "label": label})
+        letters = check_guess(guess, answer) if answer and len(guess) == len(answer) else None
+        history.append({"number": i + 1, "word": guess, "at": at, "correct": last and bool(solved),
+                        "letters": letters, "label": label})
     return history
 
 
-def _attempt_history(attempt, label=None) -> list[dict]:
+def _attempt_history(attempt, answer, label=None) -> list[dict]:
     manual = attempt.admin_note is not None
     return _guess_history(
         attempt.guesses, attempt.guess_times, attempt.started_at,
-        None if manual else attempt.finished_at, attempt.solved and not manual, label,
+        None if manual else attempt.finished_at, attempt.solved and not manual, answer, label,
     )
 
 
@@ -74,7 +77,7 @@ def _word_result(e, word, attempt, past: bool = False) -> dict:
         "text": _attempt_text(attempt) if done else ("не доиграл" if past else "играет"),
         "at": _iso_utc(attempt.finished_at if done else attempt.started_at),
         "duration": _duration(attempt), "entry_id": e.id, "word_id": word.id,
-        "history": _attempt_history(attempt),
+        "history": _attempt_history(attempt, word.word),
         "rank": (attempt.attempts_used if attempt.solved else MAX_ATTEMPTS + 1) if done else UNFINISHED_RANK,
     }
 
@@ -205,7 +208,7 @@ async def _bracket_results(session: AsyncSession, tournament: Tournament, entrie
                 history.extend(_guess_history(
                     getattr(g, f"entry_{side}_guesses"), getattr(g, f"entry_{side}_guess_times"),
                     getattr(g, f"entry_{side}_started_at"), getattr(g, f"entry_{side}_finished_at"),
-                    getattr(g, f"entry_{side}_solved"), f"Игра {g.game_number}" if len(games) > 1 else None,
+                    getattr(g, f"entry_{side}_solved"), g.word, f"Игра {g.game_number}" if len(games) > 1 else None,
                 ))
                 used = getattr(g, f"entry_{side}_attempts_used")
                 if getattr(g, f"entry_{side}_technical_loss"):
@@ -263,7 +266,7 @@ async def _marathon_results(session: AsyncSession, tournament: Tournament) -> tu
         for attempt in sorted(attempts, key=lambda a: words[a.daily_word_id].day_number):
             word = words[attempt.daily_word_id]
             if word.entry_id == (attempt.entry_id if tournament.individual_words else None):
-                histories.setdefault(attempt.entry_id, []).extend(_attempt_history(attempt, f"Слово {word.day_number}"))
+                histories.setdefault(attempt.entry_id, []).extend(_attempt_history(attempt, word.word, f"Слово {word.day_number}"))
     results, listed = [], set()
     for pos, row in enumerate(standings["rows"]):
         done = row["finished_all"]
@@ -293,12 +296,13 @@ async def _tiebreak_results(session: AsyncSession, tournament: Tournament, entri
             if attempt is None or not (attempt.guesses or attempt.attempts_used):
                 continue
             done = _finished(attempt)
+            word = await session.get(DailyWord, attempt.daily_word_id)
             results.append({
                 "callsign": by_id[p.entry_id].callsign, "done": done,
                 "text": _attempt_text(attempt) if done else "играет",
                 "at": _iso_utc(attempt.finished_at if done else attempt.started_at),
                 "duration": _duration(attempt), "entry_id": p.entry_id, "word_id": p.daily_word_id or r.daily_word_id,
-                "history": _attempt_history(attempt),
+                "history": _attempt_history(attempt, word.word if word else None),
             })
     return results, (f"раунд {current}" if current else "нет активных раундов"), playing
 
