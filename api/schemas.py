@@ -10,11 +10,11 @@ class AdminLoginRequest(BaseModel):
 # ---------- Общие настройки сайта ----------
 
 class ThemeOut(BaseModel):
-    theme: str  # "dark" | "light"
+    theme: str  # "dark" | "light" | "winter"
 
 
 class ThemeUpdateRequest(BaseModel):
-    theme: str  # "dark" | "light"
+    theme: str  # "dark" | "light" | "winter"
 
 
 class PlayerStatsSettingOut(BaseModel):

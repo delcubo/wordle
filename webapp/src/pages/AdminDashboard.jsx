@@ -129,10 +129,17 @@ export default function AdminDashboard() {
     navigate(ADMIN_BASE);
   }
 
-  async function handleToggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
-    await api("/api/admin/settings/theme", { method: "PATCH", body: JSON.stringify({ theme: next }) });
-    setTheme(next);
+  const [savingTheme, setSavingTheme] = useState(false);
+  async function changeTheme(next) {
+    setSavingTheme(true);
+    try {
+      const result = await api("/api/admin/settings/theme", { method: "PATCH", body: JSON.stringify({ theme: next }) });
+      setTheme(result.theme);
+    } catch (e) {
+      window.alert(e.message);
+    } finally {
+      setSavingTheme(false);
+    }
   }
 
   async function handleTogglePlayerStats() {
@@ -151,12 +158,19 @@ export default function AdminDashboard() {
         ref={headerRef}
         style={{ position: "sticky", top: 0, zIndex: 10, background: "#121213", padding: isMobile ? "10px 12px 0" : "20px 20px 0", borderBottom: "1px solid #2a2a2c" }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: isMobile ? 8 : 16, gap: 8 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: isMobile ? 8 : 16, gap: 8, flexWrap: "wrap" }}>
           <h1 style={{ margin: 0, fontSize: isMobile ? 18 : undefined }}>{isMobile ? "Админка" : "Админ-панель · Вордли"}</h1>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <button onClick={handleToggleTheme} style={{ ...ghostButtonStyle, whiteSpace: "nowrap" }} title="Тема оформления для игроков (не влияет на саму админ-панель)">
-              {isMobile ? "Тема" : "Тема игроков"}: {theme === "dark" ? "тёмная" : "светлая"}
-            </button>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <label style={{ fontSize: 13, whiteSpace: "nowrap" }}>
+              {!isMobile && "Тема игроков "}
+              <select aria-label="Тема игроков" value={theme} disabled={loading || savingTheme}
+                onChange={e => changeTheme(e.target.value)}
+                style={{ ...ghostButtonStyle, background: "#1d1d1f" }}>
+                <option value="dark">Тёмная</option>
+                <option value="light">Светлая</option>
+                <option value="winter">🎄 Новогодняя</option>
+              </select>
+            </label>
             <button onClick={handleTogglePlayerStats} style={{ ...ghostButtonStyle, whiteSpace: "nowrap" }} title="Блок «Моя статистика» на странице игрока «Мои игры» — включается и выключается сразу для всех">
               {isMobile ? "Статистика" : "Статистика игроков"}: {playerStats ? "вкл" : "выкл"}
             </button>

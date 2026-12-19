@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import WinterDecor from "../components/WinterDecor.jsx";
 import { useParams, Link } from "react-router-dom";
 import { fetchTheme, themeVars } from "../theme.js";
 import PlayerResults from "./PlayerResults.jsx";
@@ -51,11 +52,13 @@ export default function MyTournaments() {
   }, []);
 
   return (
-    <div style={{ ...pageStyle, ...themeVars(theme) }}>
+    <div className={theme === "winter" ? "winter-page" : undefined}
+      style={{ ...pageStyle, ...themeVars(theme), ...(theme === "winter" && { background: undefined, paddingTop: 54 }) }}>
+      {theme === "winter" && <WinterDecor />}
       <h2>Мои игры</h2>
       {error && <div style={{ color: "var(--error)" }}>{error}</div>}
       {tournaments && tournaments.length === 0 && <div style={{ opacity: 0.7 }}>Вы пока не подключены ни к одному розыгрышу.</div>}
-      <div className="my-games-content" style={theme === "light" ? cardsLight : cardsDark}>
+      <div className="my-games-content" style={theme === "light" ? cardsLight : theme === "winter" ? cardsWinter : cardsDark}>
         <div className="my-games-list">
           {tournaments?.map((t) => (
             <div className="my-games-card" data-has-results={t.player_results_enabled || undefined} key={t.tournament_id}>
@@ -135,7 +138,7 @@ function StatRow({ label, value, theme }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "5px 0", fontSize: 14 }}>
       <span>{label}</span>
-      <span style={{ fontWeight: 600, fontSize: 16, color: theme === "light" ? "#9a7b00" : "#f2d249" }}>{value}</span>
+      <span style={{ fontWeight: 600, fontSize: 16, color: theme === "light" ? "#9a7b00" : theme === "winter" ? "#ffda89" : "#f2d249" }}>{value}</span>
     </div>
   );
 }
@@ -194,6 +197,10 @@ const hallStyle = {
 const cardsLight = {
   "--hall-border": "#bccdb3", "--hall-surface": "#eef3ea",
   "--results-border": "#d1d5db", "--results-surface": "#e8e8e8", "--results-text": "#404040",
+};
+const cardsWinter = {
+  "--hall-border": "#3d5a50", "--hall-surface": "#1d3331",
+  "--results-border": "#455461", "--results-surface": "#2e3b46", "--results-text": "#ffe2a1",
 };
 const cardsDark = {
   "--hall-border": "#3d4f3f", "--hall-surface": "#192119",

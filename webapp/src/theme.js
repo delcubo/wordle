@@ -17,6 +17,12 @@ export const THEMES = {
     error: "#e5484d",
     muted: "#818384",
   },
+  winter: {
+    bg: "#11161d", fg: "#f3f6f9", bgSecondary: "#222c36",
+    border: "#3b4955", borderFilled: "#728496", correct: "#498865",
+    present: "#b69a42", absent: "#454b55", keyDefault: "#343e4a",
+    keyDefaultFg: "#f3f5f8", error: "#ff8080", muted: "#b4c2cd",
+  },
   light: {
     bg: "#ffffff",
     fg: "#1a1a1b",
@@ -38,7 +44,7 @@ export async function fetchTheme() {
     const r = await fetch("/api/game/theme");
     if (!r.ok) return "dark";
     const data = await r.json();
-    return data.theme === "light" ? "light" : "dark";
+    return Object.hasOwn(THEMES, data.theme) ? data.theme : "dark";
   } catch (e) {
     return "dark";
   }
@@ -50,6 +56,7 @@ export function themeVars(theme) {
   const t = THEMES[theme] || THEMES.dark;
   return {
     "--bg": t.bg,
+    "--tile-empty": theme === "winter" ? "#242c36" : "transparent",
     "--fg": t.fg,
     "--bg-secondary": t.bgSecondary,
     "--border": t.border,

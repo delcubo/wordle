@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import WinterDecor from "../components/WinterDecor.jsx";
 import { useParams, Link } from "react-router-dom";
 import WordGrid, { flipTotalMs, INVALID_SHAKE_MS } from "../components/WordGrid.jsx";
 import Keyboard from "../components/Keyboard.jsx";
@@ -738,7 +739,7 @@ export default function PlayerGame() {
           {mode === "bracket" ? "Следующая игра →" : "Следующее слово →"}
         </button>
       )}
-      <WordGrid rows={rows} currentGuess={currentGuess} activeRowIndex={activeRowIndex} animateRowIndex={animateRowIndex} invalidShake={invalidShake} keyboardRef={keyboardWrapRef} wordLength={wordLength} />
+      <WordGrid key={theme} rows={rows} currentGuess={currentGuess} activeRowIndex={activeRowIndex} animateRowIndex={animateRowIndex} invalidShake={invalidShake} keyboardRef={keyboardWrapRef} wordLength={wordLength} />
       <div
         ref={keyboardWrapRef}
         style={{
@@ -746,7 +747,7 @@ export default function PlayerGame() {
           left: 0,
           right: 0,
           bottom: 0,
-          background: "var(--bg)",
+          background: theme === "winter" ? "transparent" : "var(--bg)",
           padding: "8px 8px calc(env(safe-area-inset-bottom, 0px) + 4px)",
           boxSizing: "border-box",
         }}
@@ -888,20 +889,22 @@ function Centered({ children, theme = "dark" }) {
 
   return (
     <div
+      className={theme === "winter" ? "winter-page winter-game" : undefined}
       style={{
         ...themeVars(theme),
         minHeight: viewportHeight != null ? `${viewportHeight}px` : "100dvh",
-        background: "var(--bg)",
+        background: theme === "winter" ? undefined : "var(--bg)",
         color: "var(--fg)",
         fontFamily: "system-ui, sans-serif",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        padding: "12px 8px 0",
+        padding: theme === "winter" ? "clamp(48px, 7.5dvh, 60px) 8px 0" : "12px 8px 0",
         boxSizing: "border-box",
         width: "100%",
       }}
     >
+      {theme === "winter" && <WinterDecor />}
       {children}
     </div>
   );

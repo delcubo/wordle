@@ -455,7 +455,7 @@ class AppSettings(Base):
     __tablename__ = "app_settings"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    theme: Mapped[str] = mapped_column(String(10), default="dark")  # "dark" | "light"
+    theme: Mapped[str] = mapped_column(String(10), default="dark")  # "dark" | "light" | "winter"
     # Зал славы (см. HallEntry): "off" — недоступен игрокам, "test" — виден
     # только игроку hall_test_user_id (проверка перед открытием), "on" — всем.
     hall_mode: Mapped[str] = mapped_column(String(10), default="off", server_default="off")

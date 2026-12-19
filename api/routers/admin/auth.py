@@ -80,8 +80,8 @@ async def update_theme_setting(
 ):
     """Переключатель темы оформления для игроков — применяется сразу ко всем
     (см. пункт #9 бэклога), не привязан к конкретному розыгрышу."""
-    if payload.theme not in ("dark", "light"):
-        raise HTTPException(status_code=400, detail="Тема может быть только 'dark' или 'light'")
+    if payload.theme not in ("dark", "light", "winter"):
+        raise HTTPException(status_code=400, detail="Неизвестная тема игроков")
     settings = await crud.set_theme(session, payload.theme)
     return ThemeOut(theme=settings.theme)
 

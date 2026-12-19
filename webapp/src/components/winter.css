@@ -1,0 +1,31 @@
+.winter-page {
+  isolation: isolate;
+  position: relative;
+  background: linear-gradient(#14272e, #171c24 24vh, #11161d 100vh);
+  box-sizing: border-box;
+}
+.winter-page > h2 { color: #fff6df; text-align: center; }
+.winter-page .my-games-content { width: min(340px, calc(100% - 32px)); }
+.winter-page .my-games-card { border-radius: 12px; overflow: hidden; }
+.winter-page .my-games-link { padding-block: 11px; }
+.winter-snow, .winter-lights {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+}
+.winter-lights { position: absolute; height: 64px; }
+.winter-bulb {
+  filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 9px currentColor);
+  animation: winter-glow 5s ease-in-out infinite alternate;
+}
+@keyframes winter-glow { from { opacity: .48; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .winter-bulb { animation: none; }
+}
+.winter-page .hall-page { background: transparent; }
+body:has(.winter-page) { margin: 0; background: #11161d; }
+
+.winter-page.winter-game > h2 { font-size: clamp(17px, 5.3vw, 24px); overflow-wrap: anywhere; }

@@ -131,7 +131,7 @@ export default function WordGrid({ rows, currentGuess, activeRowIndex, animateRo
     >
       <style>{`
         @keyframes wordgrid-flip {
-          0%, 50% { background: transparent; border-color: var(--border-filled); color: var(--fg); }
+          0%, 50% { background: var(--tile-empty); border-color: var(--border-filled); color: var(--fg); }
           0% { transform: rotateX(0deg); }
           50% { transform: rotateX(90deg); }
           50.001%, 100% { background: var(--tile-bg); border-color: var(--tile-bg); color: #fff; }
@@ -168,13 +168,13 @@ export default function WordGrid({ rows, currentGuess, activeRowIndex, animateRo
                   ? {
                       "--tile-bg": COLORS[statuses[j]],
                       color: "var(--fg)",
-                      background: "transparent",
+                      background: "var(--tile-empty)",
                       border: "2px solid var(--border-filled)",
                       animation: `wordgrid-flip ${FLIP_DURATION_MS}ms ease-in-out ${j * FLIP_STAGGER_MS}ms both`,
                     }
                   : {
                       color: graded ? "#fff" : "var(--fg)",
-                      background: graded ? COLORS[statuses[j]] : "transparent",
+                      background: graded ? COLORS[statuses[j]] : "var(--tile-empty)",
                       border: `2px solid ${graded ? COLORS[statuses[j]] : filled ? "var(--border-filled)" : "var(--border)"}`,
                       ...(isShaking ? { animation: `wordgrid-invalid ${INVALID_SHAKE_MS}ms ease-in-out` } : {}),
                     };
